@@ -8,7 +8,6 @@ import {
   TextInput,
   TextInputProps,
   View,
-  ViewProps
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
@@ -19,7 +18,7 @@ export function Screen({ children, scroll = false, contentStyle, edges = ["top"]
   scroll?: boolean;
   contentStyle?: any;
   edges?: ("top" | "right" | "bottom" | "left")[];
-} & ViewProps) {
+}) {
   return (
     <SafeAreaView style={styles.safe} edges={edges}>
       {scroll ? (
@@ -27,12 +26,11 @@ export function Screen({ children, scroll = false, contentStyle, edges = ["top"]
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={[styles.scrollContent, contentStyle]}
-          {...props}
         >
           {children}
         </ScrollView>
       ) : (
-        <View style={[styles.flex, contentStyle]} {...props}>{children}</View>
+        <View style={[styles.flex, contentStyle]}>{children}</View>
       )}
     </SafeAreaView>
   );
