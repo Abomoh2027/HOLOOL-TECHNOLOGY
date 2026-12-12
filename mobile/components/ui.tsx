@@ -23,6 +23,7 @@ export function Screen({ children, scroll = false, contentStyle, edges = ["top"]
     <SafeAreaView style={styles.safe} edges={edges}>
       {scroll ? (
         <ScrollView
+          style={styles.flex}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={[styles.scrollContent, contentStyle]}
