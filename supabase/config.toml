@@ -1,0 +1,34 @@
+project_id = "uuazlovjwocemtbdmfzb"
+
+[functions.create-support-ticket]
+verify_jwt = true
+
+[functions.holool-whatsapp-contact]
+verify_jwt = true
+
+[functions.holool-whatsapp-inbound]
+verify_jwt = false
+
+[functions.holool-whatsapp-send]
+verify_jwt = true
+
+[functions.ai-knowledge-indexer]
+verify_jwt = false
+
+[functions.dispatch-push-notifications]
+verify_jwt = true
+
+[functions.submit-contact-message]
+verify_jwt = false
+
+[functions.submit-quote-request]
+verify_jwt = false
+
+[functions.holool-whatsapp-status]
+verify_jwt = false
+
+[functions.check-push-notification-receipts]
+verify_jwt = true
+
+[functions.ai-assistant-chat]
+verify_jwt = true
