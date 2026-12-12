@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { Alert, Switch, Text, View } from "react-native";
+import { Switch, Text, View } from "react-native";
 import { router, useFocusEffect } from "expo-router";
 import Constants from "expo-constants";
 import * as Device from "expo-device";
