@@ -49,7 +49,7 @@ const opportunityStages = [
 ];
 
 function hasPermission(result) {
-  return result === true || result?.data === true || result?.data?.allowed === true;
+  return result === true || result?.allowed === true || result?.data === true || result?.data?.allowed === true;
 }
 
 async function loadCrmData(db, permissions) {
@@ -168,6 +168,7 @@ export default function CrmPage() {
       quotesManage: hasPermission(checks[3].data)
     };
     setPermissions(next);
+    if (!(next.quotesRead || next.quotesManage) && (next.contactsRead || next.contactsManage)) setActiveTab("contacts");
 
     const canOpen = next.contactsRead || next.contactsManage || next.quotesRead || next.quotesManage;
     if (!canOpen) {
