@@ -57,8 +57,8 @@ jobs:
           y
           y
           EOF
-          sdkmanager --channel=3 "platforms;android-37" "build-tools;37.0.0" "platform-tools"
-          sdkmanager --list --channel=3 | grep -E "platforms;android-37|build-tools;37" | head -n 20
+          sdkmanager --channel=3 "platforms;android-37.0" "build-tools;37.0.0" "platform-tools"
+          sdkmanager --list --channel=3 | grep -E "platforms;android-37.0|build-tools;37" | head -n 20
 
       - name: Configure public Supabase client environment
         working-directory: mobile
