@@ -21,7 +21,7 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <AuthProvider>
         <CartProvider>
-          <StatusBar style="light" backgroundColor={C.background} />
+          <StatusBar style="light" />
           <Stack screenOptions={{
             headerShown: false,
             contentStyle: { backgroundColor: C.background },
