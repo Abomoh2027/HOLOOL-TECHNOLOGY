@@ -419,7 +419,7 @@ export async function askAssistant(message: string) {
   });
   if (error) throw error;
   if (data?.error) throw new Error(data.error);
-  return data as { answer: string; citations?: Array<{ title: string; source_id: string }>; conversation_id: string };
+  return data as { answer: string; message_id?: string; citations?: Array<{ title: string; source_id: string }>; conversation_id: string };
 }
 
 export function formatMoney(value: number | string | null | undefined, currency = "YER") {
