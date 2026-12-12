@@ -1,4 +1,4 @@
-import React, { useRef, useState } from "react";
+import React, { useState } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, View } from "react-native";
 import { router } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
@@ -17,7 +17,6 @@ export default function AssistantScreen() {
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const scrollRef = useRef<ScrollView | null>(null);
 
   async function send() {
     const prompt = input.trim();
@@ -40,7 +39,6 @@ export default function AssistantScreen() {
       setError(readableError(e));
     } finally {
       setBusy(false);
-      setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 120);
     }
   }
 
@@ -49,7 +47,7 @@ export default function AssistantScreen() {
       <View style={{ flex: 1, paddingTop: 13, paddingHorizontal: 18 }}>
         <TopBar title="مساعد حُلول الذكي" subtitle="إجابات حول خدماتنا وحلولنا" back={() => router.back()} />
         <View style={{ flex: 1, marginBottom: 9 }}>
-          <ScrollView ref={scrollRef} contentContainerStyle={{ gap: 10, paddingVertical: 9 }} showsVerticalScrollIndicator={false}>
+          <ScrollView contentContainerStyle={{ gap: 10, paddingVertical: 9 }} showsVerticalScrollIndicator={false}>
             {messages.map((message) => (
               <View key={message.id} style={{ alignSelf: message.role === "user" ? "flex-start" : "flex-end", maxWidth: "90%" }}>
                 <Card style={{
