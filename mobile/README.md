@@ -30,8 +30,8 @@
 cd mobile
 cp .env.example .env
 npm install
-npm run setup:expo
-npm run prepare:assets
+npm run setup
+npm run prepare
 npm start
 \`\`\`
 
