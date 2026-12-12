@@ -6,17 +6,31 @@
   "scripts": {
     "start": "expo start",
     "android": "expo run:android",
-    "setup:expo": "expo install expo-router expo-notifications expo-device expo-constants expo-secure-store expo-status-bar expo-linking expo-splash-screen expo-haptics react-native-safe-area-context react-native-screens @react-native-async-storage/async-storage @expo/vector-icons react-native-url-polyfill",
-    "prepare:assets": "node scripts/prepare-assets.mjs",
-    "prebuild:android": "npm run prepare:assets && expo prebuild --platform android --non-interactive",
-    "build:android:debug": "npm run prebuild:android && cd android && ./gradlew assembleDebug",
+    "setup": "expo install --check",
+    "prepare": "node scripts/prepare-assets.mjs",
+    "prebuild:android": "expo prebuild --platform android --non-interactive",
+    "build:android:debug": "npm run prepare && npm run prebuild:android && cd android && ./gradlew assembleDebug",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@expo/vector-icons": "^15.0.2",
+    "@react-native-async-storage/async-storage": "2.2.0",
     "@supabase/supabase-js": "2.120.0",
     "expo": "~58.0.0",
+    "expo-constants": "~58.0.16",
+    "expo-device": "~58.0.5",
+    "expo-haptics": "~58.0.8",
+    "expo-linking": "~58.0.17",
+    "expo-notifications": "~58.1.11",
+    "expo-router": "~58.1.0",
+    "expo-secure-store": "~58.0.4",
+    "expo-splash-screen": "~58.0.15",
+    "expo-status-bar": "~58.0.6",
     "react": "19.3.0",
-    "react-native": "0.88.0"
+    "react-native": "0.88.2",
+    "react-native-safe-area-context": "~5.11.1",
+    "react-native-screens": "~4.31.0",
+    "react-native-url-polyfill": "^2.0.0"
   },
   "devDependencies": {
     "@types/react": "~19.3.0",
