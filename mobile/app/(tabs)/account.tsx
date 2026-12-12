@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { Switch, Text, View } from "react-native";
+import { Pressable, Switch, Text, View } from "react-native";
 import { router, useFocusEffect } from "expo-router";
 import Constants from "expo-constants";
 import * as Device from "expo-device";
@@ -166,14 +166,14 @@ export default function AccountScreen() {
       <SectionTitle title="الخدمات والمساعدة" />
       <Card style={{ gap: 5 }}>
         {[
-          ["notifications-outline", "مركز الإشعارات", () => router.push("/notifications")],
-          ["headset-outline", "فتح تذكرة دعم فني", () => router.push("/support")],
-          ["chatbubble-ellipses-outline", "تواصل مع حُلول", () => router.push("/contact")],
-          ["sparkles-outline", "المساعد الذكي", () => router.push("/assistant")]
-        ].map(([icon, label, action]) => (
-          <Pressable key={label as string} onPress={action as () => void} style={{ flexDirection: "row-reverse", alignItems: "center", gap: 10, paddingVertical: 12 }}>
-            <Ionicons name={icon as keyof typeof Ionicons.glyphMap} size={19} color={C.primary} />
-            <Text style={{ color: C.text, fontSize: 12, flex: 1, textAlign: "right" }}>{label}</Text>
+          { icon: "notifications-outline" as const, label: "مركز الإشعارات", onPress: () => router.push("/notifications") },
+          { icon: "headset-outline" as const, label: "فتح تذكرة دعم فني", onPress: () => router.push("/support") },
+          { icon: "chatbubble-ellipses-outline" as const, label: "تواصل مع حُلول", onPress: () => router.push("/contact") },
+          { icon: "sparkles-outline" as const, label: "المساعد الذكي", onPress: () => router.push("/assistant") }
+        ].map((item) => (
+          <Pressable key={item.label} onPress={item.onPress} style={{ flexDirection: "row-reverse", alignItems: "center", gap: 10, paddingVertical: 12 }}>
+            <Ionicons name={item.icon} size={19} color={C.primary} />
+            <Text style={{ color: C.text, fontSize: 12, flex: 1, textAlign: "right" }}>{item.label}</Text>
             <Ionicons name="chevron-back" size={16} color={C.muted} />
           </Pressable>
         ))}
