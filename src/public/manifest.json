@@ -1,0 +1,14 @@
+{
+  "name": "حُلول للتقنية - HOLOOL TECHNOLOGY",
+  "short_name": "حُلول",
+  "description": "حلول تقنية وهندسية في اليمن",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#071a33",
+  "theme_color": "#071a33",
+  "icons": [
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
