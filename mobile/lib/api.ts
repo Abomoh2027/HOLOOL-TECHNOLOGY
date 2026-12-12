@@ -270,6 +270,17 @@ export async function fetchMyOrders(userId: string) {
   return orders.map((item: any) => ({ ...item, lines: byOrder.get(item.id) || [] }));
 }
 
+export async function fetchMySupportTickets(userId: string) {
+  const db = getDb();
+  const { data, error } = await db.from("v_tickets")
+    .select("id,reference,subject,category,priority,status,profile_id,organization_id,project_id,created_at,updated_at")
+    .eq("profile_id", userId)
+    .order("created_at", { ascending: false })
+    .limit(50);
+  if (error) throw error;
+  return data || [];
+}
+
 export async function fetchNotifications(userId: string) {
   const db = getDb();
   const { data, error } = await db.from("notifications")
