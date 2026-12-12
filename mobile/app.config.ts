@@ -10,7 +10,6 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     orientation: "portrait",
     scheme: "holool",
     userInterfaceStyle: "dark",
-    newArchEnabled: true,
     icon: "./assets/icon.png",
     splash: {
       image: "./assets/splash.png",
