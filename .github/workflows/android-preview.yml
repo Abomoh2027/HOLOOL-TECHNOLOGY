@@ -43,10 +43,22 @@ jobs:
         with:
           packages: platform-tools
 
-      - name: Install Android 37 platform and build tools
+      - name: Install Android 37 preview platform and build tools
         run: |
-          yes | sdkmanager --licenses >/dev/null
-          sdkmanager "platforms;android-37" "build-tools;37.0.0" "platform-tools"
+          sdkmanager --licenses <<'EOF'
+          y
+          y
+          y
+          y
+          y
+          y
+          y
+          y
+          y
+          y
+          EOF
+          sdkmanager --channel=3 "platforms;android-37" "build-tools;37.0.0" "platform-tools"
+          sdkmanager --list --channel=3 | grep -E "platforms;android-37|build-tools;37" | head -n 20
 
       - name: Configure public Supabase client environment
         working-directory: mobile
