@@ -50,7 +50,9 @@ jobs:
 
       - name: Configure public Supabase client environment
         working-directory: mobile
-        run: cp .env.example .env
+        run: |
+          cp .env.example .env
+          npm run prepare
 
       - name: Install JavaScript dependencies
         working-directory: mobile
