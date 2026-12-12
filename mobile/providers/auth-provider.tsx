@@ -31,12 +31,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   const refreshProfile = useCallback(async () => {
-    const currentUser = supabase?.auth.getUser ? (await supabase.auth.getUser()).data.user : null;
-    if (!currentUser) {
+    if (!supabase) {
       setProfile(null);
       return;
     }
-    const row = await fetchProfile(currentUser.id);
+    const { data: userData, error } = await supabase.auth.getUser();
+    if (error || !userData.user) {
+      setProfile(null);
+      return;
+    }
+    const row = await fetchProfile(userData.user.id);
     setProfile(row as CustomerProfile | null);
   }, []);
 
