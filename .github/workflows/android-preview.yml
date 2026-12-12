@@ -1,0 +1,75 @@
+name: Android Preview APK
+
+on:
+  push:
+    branches:
+      - feature/android-app-expo-20261213
+    paths:
+      - "mobile/**"
+      - ".github/workflows/android-preview.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-preview-\${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Typecheck and build Android APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      EXPO_NO_TELEMETRY: "1"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22.13.1"
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android 37 platform and build tools
+        run: |
+          yes | sdkmanager --licenses >/dev/null
+          sdkmanager "platforms;android-37" "build-tools;37.0.0" "platform-tools"
+
+      - name: Configure public Supabase client environment
+        working-directory: mobile
+        run: cp .env.example .env
+
+      - name: Install JavaScript dependencies
+        working-directory: mobile
+        run: npm install
+
+      - name: Validate Expo SDK dependency compatibility
+        working-directory: mobile
+        run: npm run setup
+
+      - name: TypeScript validation
+        working-directory: mobile
+        run: npm run typecheck
+
+      - name: Generate Android debug APK
+        working-directory: mobile
+        run: npm run build:android:debug
+
+      - name: Upload installable debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: holool-technology-android-debug
+          path: mobile/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
