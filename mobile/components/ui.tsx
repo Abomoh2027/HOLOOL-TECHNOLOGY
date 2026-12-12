@@ -120,7 +120,6 @@ export function Field({ label, hint, multiline, style, ...props }: TextInputProp
         placeholderTextColor={C.muted}
         selectionColor={C.primary}
         textAlign="right"
-        writingDirection="rtl"
         multiline={multiline}
         style={[styles.input, multiline && styles.textArea, style]}
         {...props}
