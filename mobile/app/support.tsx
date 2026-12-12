@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { router } from "expo-router";
-import { Text } from "react-native";
+import { Text, View } from "react-native";
 import { C } from "../constants/theme";
 import { Button, Card, Field, Screen, TopBar } from "../components/ui";
 import { createSupportTicket, readableError } from "../lib/api";
