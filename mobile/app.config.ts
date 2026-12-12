@@ -24,7 +24,6 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     android: {
       package: "com.holool.technology",
       versionCode: 1,
-      supportsRTL: true,
       adaptiveIcon: {
         foregroundImage: "./assets/adaptive-icon.png",
         backgroundColor: "#071A33"
