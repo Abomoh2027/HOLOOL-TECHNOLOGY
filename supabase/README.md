@@ -30,9 +30,10 @@ This source snapshot is not a secrets backup. Never add `.env` files, service-ro
 
 ## Database migrations
 
-The live project reports 70 applied migration entries. Their version identifiers and names are indexed in [MIGRATION_HISTORY.md](./MIGRATION_HISTORY.md).
+The source repository now contains all 70 SQL migration files under `migrations/`, exported from the live project's `supabase_migrations.schema_migrations.statements` records and named by their original version and migration name. The [MIGRATION_HISTORY.md](./MIGRATION_HISTORY.md) file is a reference index.
 
-The migration-list API returns identifiers and names, not the original SQL bodies. This repository does **not** yet contain a reproducible SQL migration chain or full database schema dump. Do not use this source snapshot alone to recreate a new database. Export and review the actual SQL migrations and schema (including RLS policies, functions, triggers, grants, extensions, and storage policies) before attempting a fresh-project restore.
+These files represent the migration chain reported by the live project as applied. Review them before using them against a different project. Do not replay them on this already-migrated production database. The exported chain includes schema objects, access policies, functions, triggers, grants, extensions, and seed statements as recorded in each migration.
+
 
 ## Project identity
 

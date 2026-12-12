@@ -1,0 +1,5 @@
+drop policy if exists communication_campaigns_admin_read on public.communication_campaigns;
+drop policy if exists communication_channels_admin_read on public.communication_channels;
+drop policy if exists communication_contacts_admin_read on public.communication_contacts;
+drop policy if exists communication_messages_admin_read on public.communication_messages;
+drop policy if exists communication_templates_admin_read on public.communication_templates;

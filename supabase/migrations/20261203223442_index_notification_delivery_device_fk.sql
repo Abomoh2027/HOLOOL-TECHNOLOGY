@@ -1,0 +1,1 @@
+CREATE INDEX IF NOT EXISTS idx_notification_delivery_attempts_device_token_id ON app_private.notification_delivery_attempts(device_token_id);
