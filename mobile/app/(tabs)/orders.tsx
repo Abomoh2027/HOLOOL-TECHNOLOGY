@@ -4,27 +4,30 @@ import { router, useFocusEffect } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { C } from "../../constants/theme";
 import { Button, Card, EmptyState, ErrorBox, LoadingState, Pill, Screen, SectionTitle, TopBar } from "../../components/ui";
-import { fetchMyOrders, fetchMyQuoteRequests, formatDate, formatMoney, readableError, statusText } from "../../lib/api";
+import { fetchMyOrders, fetchMyQuoteRequests, fetchMySupportTickets, formatDate, formatMoney, readableError, statusText } from "../../lib/api";
 import { useAuth } from "../../providers/auth-provider";
 
 export default function OrdersScreen() {
   const { user } = useAuth();
   const [orders, setOrders] = useState<any[]>([]);
   const [quotes, setQuotes] = useState<any[]>([]);
+  const [tickets, setTickets] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [mode, setMode] = useState<"orders" | "quotes">("orders");
+  const [mode, setMode] = useState<"orders" | "quotes" | "support">("orders");
 
   const load = useCallback(async () => {
-    if (!user) { setOrders([]); setQuotes([]); return; }
+    if (!user) { setOrders([]); setQuotes([]); setTickets([]); return; }
     setLoading(true); setError("");
     try {
-      const [orderRows, quoteRows] = await Promise.all([
+      const [orderRows, quoteRows, ticketRows] = await Promise.all([
         fetchMyOrders(user.id),
-        fetchMyQuoteRequests(user.id)
+        fetchMyQuoteRequests(user.id),
+        fetchMySupportTickets(user.id)
       ]);
       setOrders(orderRows);
       setQuotes(quoteRows);
+      setTickets(ticketRows);
     } catch (e) {
       setError(readableError(e));
     } finally { setLoading(false); }
@@ -47,6 +50,7 @@ export default function OrdersScreen() {
       <View style={{ flexDirection: "row-reverse", gap: 8 }}>
         <Button title="طلبات الشراء" variant={mode === "orders" ? "primary" : "secondary"} onPress={() => setMode("orders")} style={{ flex: 1 }} />
         <Button title="عروض الأسعار" variant={mode === "quotes" ? "primary" : "secondary"} onPress={() => setMode("quotes")} style={{ flex: 1 }} />
+        <Button title="الدعم الفني" variant={mode === "support" ? "primary" : "secondary"} onPress={() => setMode("support")} style={{ flex: 1 }} />
       </View>
       {loading ? <LoadingState label="جارٍ تحميل طلباتك..." /> : error ? <ErrorBox message={error} onRetry={load} /> : mode === "orders" ? (
         orders.length === 0 ? <EmptyState icon="receipt-outline" title="لا توجد طلبات شراء بعد" subtitle="يمكنك استعراض المتجر وإضافة الخدمات أو المنتجات ذات الأسعار المنشورة إلى سلة المشتريات." action={<Button title="استعراض المتجر" onPress={() => router.push("/(tabs)/store")} />} /> :
@@ -75,6 +79,22 @@ export default function OrdersScreen() {
               {order.customer_note ? <Text style={{ color: C.muted, fontSize: 10, textAlign: "right" }}>ملاحظتك: {order.customer_note}</Text> : null}
             </Card>
           ))}
+        </View>
+      ) : mode === "support" ? (
+        tickets.length === 0 ? <EmptyState icon="headset-outline" title="لا توجد تذاكر دعم بعد" subtitle="يمكنك إنشاء تذكرة جديدة من الدعم الفني ومتابعة حالتها هنا." action={<Button title="فتح تذكرة دعم" onPress={() => router.push("/support")} />} /> :
+        <View style={{ gap: 11 }}>
+          {tickets.map((ticket) => (
+            <Card key={ticket.id} style={{ gap: 9 }}>
+              <View style={{ flexDirection: "row-reverse", justifyContent: "space-between", alignItems: "center" }}>
+                <Text style={{ color: C.text, fontSize: 13, fontWeight: "900" }}>{ticket.reference}</Text>
+                <Pill tone={ticket.status === "resolved" || ticket.status === "closed" ? "success" : "warning"}>{statusText(ticket.status)}</Pill>
+              </View>
+              <Text style={{ color: C.textSoft, fontSize: 12, textAlign: "right" }}>{ticket.subject}</Text>
+              <Text style={{ color: C.muted, fontSize: 10, textAlign: "right" }}>التصنيف: {ticket.category || "عام"} · الأولوية: {ticket.priority}</Text>
+              <Text style={{ color: C.muted, fontSize: 10, textAlign: "right" }}>تاريخ الفتح: {formatDate(ticket.created_at)}</Text>
+            </Card>
+          ))}
+          <Button title="إنشاء تذكرة جديدة" variant="secondary" onPress={() => router.push("/support")} />
         </View>
       ) : quotes.length === 0 ? (
         <EmptyState icon="document-text-outline" title="لا توجد طلبات تسعير بعد" subtitle="أرسل احتياجك إلى فريق المبيعات، وسنتابع معك الطلب من هنا." action={<Button title="طلب عرض سعر" onPress={() => router.push("/quote")} />} />
