@@ -1,0 +1,25 @@
+{
+  "name": "holool-technology-android",
+  "version": "1.0.0",
+  "private": true,
+  "main": "expo-router/entry",
+  "scripts": {
+    "start": "expo start",
+    "android": "expo run:android",
+    "setup:expo": "expo install expo-router expo-notifications expo-device expo-constants expo-secure-store expo-status-bar expo-linking expo-splash-screen expo-haptics react-native-safe-area-context react-native-screens @react-native-async-storage/async-storage @expo/vector-icons react-native-url-polyfill",
+    "prepare:assets": "node scripts/prepare-assets.mjs",
+    "prebuild:android": "npm run prepare:assets && expo prebuild --platform android --non-interactive",
+    "build:android:debug": "npm run prebuild:android && cd android && ./gradlew assembleDebug",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "2.120.0",
+    "expo": "~58.0.0",
+    "react": "19.3.0",
+    "react-native": "0.88.0"
+  },
+  "devDependencies": {
+    "@types/react": "~19.3.0",
+    "typescript": "~5.9.2"
+  }
+}
