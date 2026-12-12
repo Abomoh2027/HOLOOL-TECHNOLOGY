@@ -13,7 +13,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { C, R } from "../constants/theme";
 
-export function Screen({ children, scroll = false, contentStyle, edges = ["top"], ...props }: {
+export function Screen({ children, scroll = false, contentStyle, edges = ["top"] }: {
   children: React.ReactNode;
   scroll?: boolean;
   contentStyle?: any;
