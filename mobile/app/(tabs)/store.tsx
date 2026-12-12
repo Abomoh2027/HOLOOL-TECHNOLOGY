@@ -76,7 +76,7 @@ export default function StoreScreen() {
                 </View>
                 {item.orderable
                   ? <Button title="أضف للسلة" icon="add" onPress={() => add(item)} style={{ minHeight: 40, paddingHorizontal: 13 }} />
-                  : <Button title="اطلب عرض سعر" variant="secondary" onPress={() => router.push({ pathname: "/quote", params: { service_id: item.id } })} style={{ minHeight: 40, paddingHorizontal: 13 }} />
+                  : <Button title="اطلب عرض سعر" variant="secondary" onPress={() => router.push({ pathname: "/quote", params: item.type === "service" ? { service_id: item.id } : {} })} style={{ minHeight: 40, paddingHorizontal: 13 }} />
                 }
               </View>
             </Card>
