@@ -48,8 +48,10 @@ export default function HomeScreen() {
     let mounted = true;
     getDb().from("notifications").select("id", { count: "exact", head: true })
       .eq("user_id", user.id).is("read_at", null)
-      .then(({ count }) => { if (mounted) setUnread(count || 0); })
-      .catch(() => undefined);
+      .then(
+        ({ count }) => { if (mounted) setUnread(count || 0); },
+        () => undefined
+      );
     return () => { mounted = false; };
   }, [user]);
 
