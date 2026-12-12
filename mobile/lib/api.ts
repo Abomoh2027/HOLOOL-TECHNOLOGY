@@ -50,7 +50,7 @@ export async function fetchServices(): Promise<ServiceItem[]> {
   const now = new Date().toISOString();
   const { data: services, error } = await db
     .from("services")
-    .select("id,slug,pricing_model,is_featured,sort_order,category_id,service_categories(icon)")
+    .select("id,slug,pricing_model,is_featured,sort_order,category_id")
     .eq("status", "published")
     .is("archived_at", null)
     .not("published_at", "is", null)
@@ -85,7 +85,7 @@ export async function fetchServices(): Promise<ServiceItem[]> {
       features: Array.isArray(translation?.features) ? translation.features : [],
       pricing_model: item.pricing_model,
       is_featured: item.is_featured,
-      category_icon: item.service_categories?.icon || "grid"
+      category_icon: "grid"
     };
   });
 }
@@ -162,12 +162,22 @@ export async function fetchStoreCatalog(): Promise<StoreItem[]> {
     return map;
   }
 
-  function pickPrice(rows: any[], idKey: string) {
+  function pickPrice(rows: any[], idKey: string, preferredTypes?: Map<string, string>) {
     const map = new Map<string, any>();
+    const rank = (row: any, id: string) => {
+      const preferred = preferredTypes?.get(id);
+      if (preferred && row.price_type === preferred) return 0;
+      if (row.price_type === "fixed") return 1;
+      return 2;
+    };
     for (const row of rows || []) {
       if (!isCurrentPrice(row, now) || row.billing_period) continue;
-      const current = map.get(row[idKey]);
-      if (!current || Number(row.amount) < Number(current.amount)) map.set(row[idKey], row);
+      const id = row[idKey];
+      const current = map.get(id);
+      if (!current || rank(row, id) < rank(current, id) ||
+          (rank(row, id) === rank(current, id) && new Date(row.valid_from).getTime() > new Date(current.valid_from).getTime())) {
+        map.set(id, row);
+      }
     }
     return map;
   }
@@ -176,7 +186,8 @@ export async function fetchStoreCatalog(): Promise<StoreItem[]> {
   const productText = mapTranslations(productTranslationsResult.data || [], "product_id");
   const packageText = mapTranslations(packageTranslationsResult.data || [], "package_id");
   const servicePrices = pickPrice(servicePricesResult.data || [], "service_id");
-  const productPrices = pickPrice(productPricesResult.data || [], "product_id");
+  const productPricingModels = new Map(products.map((item: any) => [item.id, item.pricing_model]));
+  const productPrices = pickPrice(productPricesResult.data || [], "product_id", productPricingModels);
   const packagePrices = pickPrice(packagePricesResult.data || [], "package_id");
 
   const serviceItems: StoreItem[] = services.map((item: any) => {
