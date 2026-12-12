@@ -1,0 +1,3 @@
+CREATE INDEX IF NOT EXISTS idx_order_internal_notes_created_by ON public.order_internal_notes(created_by);
+CREATE INDEX IF NOT EXISTS idx_quote_request_internal_notes_created_by ON public.quote_request_internal_notes(created_by);
+CREATE INDEX IF NOT EXISTS idx_customer_contact_internal_notes_created_by ON public.customer_contact_internal_notes(created_by);

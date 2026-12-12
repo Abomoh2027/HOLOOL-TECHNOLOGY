@@ -1,11 +1,11 @@
-# Applied migration history (reference only)
+# Applied migration history
 
 Project: `uuazlovjwocemtbdmfzb`
 
-This is an identifier index returned by Supabase for migrations applied to the live project. It is **not** the SQL migration chain; original SQL bodies were not included in the API response.
+This index mirrors the 70 applied migration entries reported by the live Supabase project. Each entry has a corresponding SQL file in `supabase/migrations/` named `<version>_<name>.sql`.
 
-| Version | Migration |
-|---|---|
+The SQL files were exported from the migration statement records retained in the project's `supabase_migrations.schema_migrations` table. Preserve their lexical order by version when recreating a fresh database. Review the SQL and configure secrets separately before running migrations against any other project.
+
 | `20261203195130` | `restrict_rls_auto_enable_execution` |
 | `20261203195324` | `holool_foundation_identity_catalog_sales` |
 | `20261203195433` | `tighten_policies_and_index_foreign_keys` |
@@ -76,5 +76,3 @@ This is an identifier index returned by Supabase for migrations applied to the l
 | `20261207223431` | `require_auth_for_coupon_lookup_and_remove_public_definer_offer_rpcs` |
 | `20261208130750` | `deduplicate_active_service_categories_and_enforce_contact_channels` |
 | `20261208130951` | `add_rls_safe_catalog_and_contact_read_models` |
-
-To restore or provision another project, obtain the actual SQL migration files and verify them against the live schema before running anything. Do not replay migrations from this index.
