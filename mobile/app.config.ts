@@ -11,11 +11,6 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     scheme: "holool",
     userInterfaceStyle: "dark",
     icon: "./assets/icon.png",
-    splash: {
-      image: "./assets/splash.png",
-      resizeMode: "contain",
-      backgroundColor: "#071A33"
-    },
     ios: {
       supportsTablet: true,
       bundleIdentifier: "com.holool.technology"
