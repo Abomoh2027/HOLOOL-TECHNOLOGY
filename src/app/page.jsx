@@ -198,7 +198,7 @@ export default function Home() {
             <a href="#about">من نحن</a>
             <a href="#request">اطلب خدمة</a>
             <a href="#contact">تواصل معنا</a>
-            {faqs.length > 0 && <a href="#faq">الأسئلة الشائعة</a>
+            {faqs.length > 0 && <a href="#faq">الأسئلة الشائعة</a>}
           </nav>
           <button
             className="menu-toggle"
