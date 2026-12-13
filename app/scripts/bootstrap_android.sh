@@ -8,6 +8,9 @@ fi
 
 flutter create --platforms=android --org com.holool --project-name holool_app .
 
+# Flutter creates a placeholder widget test for a new project; keep only maintained tests.
+rm -f test/widget_test.dart
+
 manifest="android/app/src/main/AndroidManifest.xml"
 if [[ -f "$manifest" ]]; then
   python3 - "$manifest" <<'PY'
