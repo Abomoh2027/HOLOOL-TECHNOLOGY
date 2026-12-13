@@ -51,7 +51,13 @@ jobs:
 
       - name: Build debug APK
         working-directory: app
-        run: flutter build apk --debug
+        env:
+          SUPABASE_URL: https://uuazlovjwocemtbdmfzb.supabase.co
+          SUPABASE_PUBLISHABLE_KEY: sb_publishable_S3Z5ku608xIp8OlIriFPXA_iOsvUjLp
+        run: |
+          flutter build apk --debug \
+            --dart-define=SUPABASE_URL="${SUPABASE_URL}" \
+            --dart-define=SUPABASE_PUBLISHABLE_KEY="${SUPABASE_PUBLISHABLE_KEY}"
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
