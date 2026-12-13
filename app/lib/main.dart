@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -537,7 +537,7 @@ class _QuoteFormState extends State<_QuoteForm> {
     super.dispose();
   }
 
-  String? _required(String? value) => (value == null || value.trim().isEmpty) ? t('required') : null;
+  String? _required(String? value) => (value == null || value.trim().length < 2) ? t('required') : null;
   String? _emailValidator(String? value) {
     final input = value?.trim() ?? '';
     if (_preferred == 'email' && input.isEmpty) return t('emailRequired');
@@ -596,7 +596,7 @@ class _QuoteFormState extends State<_QuoteForm> {
               _Field(controller: _timeline, label: t('timeline'), icon: Icons.schedule_outlined),
               const SizedBox(height: 5),
               DropdownButtonFormField<String?>(
-                value: _serviceId,
+                initialValue: _serviceId,
                 isExpanded: true,
                 decoration: InputDecoration(labelText: t('service'), prefixIcon: const Icon(Icons.widgets_outlined)),
                 items: [
@@ -756,7 +756,7 @@ class _PreferredContact extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.only(bottom: 12),
         child: DropdownButtonFormField<String>(
-          value: value,
+          initialValue: value,
           decoration: InputDecoration(labelText: tr(locale, 'preferredContact'), prefixIcon: const Icon(Icons.forum_outlined)),
           items: [
             DropdownMenuItem(value: 'phone', child: Text(tr(locale, 'phoneMethod'))),
