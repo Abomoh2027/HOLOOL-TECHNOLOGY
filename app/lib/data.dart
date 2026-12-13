@@ -5,6 +5,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'config.dart';
 
+String _asString(dynamic value) => value == null ? '' : '$value';
+
 class ContentItem {
   const ContentItem({
     required this.id,
@@ -42,9 +44,7 @@ class ContentItem {
       slug: _asString(row['slug']),
       title: _asString(translated[titleKey]),
       description: _asString(translated[descriptionKey]),
-      secondary: secondaryKey.isEmpty
-          ? ''
-          : _asString(translated[secondaryKey]),
+      secondary: secondaryKey.isEmpty ? '' : _asString(translated[secondaryKey]),
       extra: Map<String, dynamic>.from(row),
     );
   }
@@ -95,19 +95,22 @@ class AppContent {
         'faqs': faqs.map((item) => item.toJson()).toList(),
       };
 
-  factory AppContent.fromJson(Map<String, dynamic> json, {bool fromCache = false}) =>
+  factory AppContent.fromJson(
+    Map<String, dynamic> json, {
+    bool fromCache = false,
+  }) =>
       AppContent(
         company: json['company'] is Map
             ? Map<String, dynamic>.from(json['company'] as Map)
             : const {},
-        services: _items(json['services']),
-        projects: _items(json['projects']),
-        articles: _items(json['articles']),
-        faqs: _items(json['faqs']),
+        services: _contentItems(json['services']),
+        projects: _contentItems(json['projects']),
+        articles: _contentItems(json['articles']),
+        faqs: _contentItems(json['faqs']),
         fromCache: fromCache,
       );
 
-  static List<ContentItem> _items(dynamic value) {
+  static List<ContentItem> _contentItems(dynamic value) {
     if (value is! List) return const [];
     return value
         .whereType<Map>()
@@ -180,10 +183,11 @@ class HoloolRepository {
       final rawProjects = _rows(results[2]);
       final rawArticles = _rows(results[3]);
       final rawFaqs = _rows(results[4]);
+      final companyValue = companyRow?['value'];
 
       final content = AppContent(
-        company: companyRow?['value'] is Map
-            ? Map<String, dynamic>.from(companyRowQ['value'] as Map)
+        company: companyValue is Map
+            ? Map<String, dynamic>.from(companyValue)
             : const {},
         services: rawServices
             .map((row) => ContentItem.fromRow(
@@ -224,7 +228,9 @@ class HoloolRepository {
       return content;
     } catch (error) {
       final cached = await _readCache(locale);
-      if (cached != null) return AppContent.fromJson(cached.toJson(), fromCache: true);
+      if (cached != null) {
+        return AppContent.fromJson(cached.toJson(), fromCache: true);
+      }
       rethrow;
     }
   }
@@ -321,7 +327,10 @@ class HoloolRepository {
     try {
       final decoded = jsonDecode(raw);
       if (decoded is! Map) return null;
-      return AppContent.fromJson(Map<String, dynamic>.from(decoded), fromCache: true);
+      return AppContent.fromJson(
+        Map<String, dynamic>.from(decoded),
+        fromCache: true,
+      );
     } catch (_) {
       return null;
     }
@@ -339,8 +348,6 @@ class HoloolRepository {
     final trimmed = value?.trim();
     return (trimmed == null || trimmed.isEmpty) ? null : trimmed;
   }
-
-  static String _asString(dynamic value) => value == null ? '' : '$value';
 
   static void _requireConfiguration() {
     if (!AppConfig.isConfigured) {
