@@ -5,7 +5,7 @@
 abstract final class AppConfig {
   static const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
   static const supabasePublishableKey =
-      String.fromEnvironment('SUPABASE_PUBLISHTABLE_KEY');
+      String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
 
   static bool get isConfigured =>
       supabaseUrl.startsWith('https://') &&
