@@ -46,6 +46,7 @@ export default function Home() {
   const [projects, setProjects] = useState([]);
   const [articles, setArticles] = useState([]);
   const [faqs, setFaqs] = useState([]);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -182,7 +183,8 @@ export default function Home() {
     : fallbackServices;
 
   return (
-    <main>
+    <main id="main-content">
+      <a className="skip-link" href="#main-content">تخطي إلى المحتوى</a>
       <header className="site-header">
         <div className="container nav-wrap">
           <a className="brand" href="#home" aria-label="حلول للتقنية">
@@ -197,6 +199,27 @@ export default function Home() {
             <a href="#request">اطلب خدمة</a>
             <a href="#contact">تواصل معنا</a>
             {faqs.length > 0 && <a href="#faq">الأسئلة الشائعة</a>
+          </nav>
+          <button
+            className="menu-toggle"
+            type="button"
+            aria-label={mobileMenuOpen ? "إغلاق القائمة" : "فتح القائمة"}
+            aria-expanded={mobileMenuOpen}
+            aria-controls="mobile-nav"
+            onClick={() => setMobileMenuOpen((open) => !open)}
+          >
+            <span />
+            <span />
+            <span />
+          </button>
+          <nav id="mobile-nav" className={mobileMenuOpen ? "mobile-nav open" : "mobile-nav"} aria-label="التنقل على الهاتف">
+            <a href="#home" onClick={() => setMobileMenuOpen(false)}>الرئيسية</a>
+            <a href="#services" onClick={() => setMobileMenuOpen(false)}>خدماتنا</a>
+            {projects.length > 0 && <a href="#projects" onClick={() => setMobileMenuOpen(false)}>نماذج الأعمال</a>}
+            <a href="#about" onClick={() => setMobileMenuOpen(false)}>من نحن</a>
+            <a href="#request" onClick={() => setMobileMenuOpen(false)}>اطلب خدمة</a>
+            <a href="#contact" onClick={() => setMobileMenuOpen(false)}>تواصل معنا</a>
+            {faqs.length > 0 && <a href="#faq" onClick={() => setMobileMenuOpen(false)}>الأسئلة الشائعة</a>}
           </nav>
           <a className="nav-call" href={phoneLink ? "tel:" + phoneLink : "#contact"}>تواصل معنا</a>
         </div>
@@ -229,7 +252,7 @@ export default function Home() {
         <div className="container quick-grid">
           <div><span className="quick-icon">01</span><span><b>نفهم احتياجك</b><small>نبدأ بالاستماع والتحليل</small></span></div>
           <div><span className="quick-icon">02</span><span><b>نخطط للحل</b><small>خطة واضحة وقابلة للتنفيذ</small></span></div>
-          <div><span className="quick-icon">03</span><span><b>ننفيذ وندعم</b><small>متابعة ودعم بعد التسليم</small></span></div>
+          <div><span className="quick-icon">03</span><span><b>ننّفذ وندعم</b><small>متابعة ودعم بعد التسليم</small></span></div>
         </div>
       </section>
 
