@@ -583,6 +583,7 @@ class _QuoteFormState extends State<_QuoteForm> {
   final _description = TextEditingController();
   String _preferred = 'phone';
   String? _serviceId;
+  String _submissionId = createClientSubmissionId();
   bool _busy = false;
 
   bool get _ar => widget.locale == 'ar';
@@ -616,6 +617,7 @@ class _QuoteFormState extends State<_QuoteForm> {
     setState(() => _busy = true);
     try {
       final result = await widget.repository.submitQuote(
+        clientSubmissionId: _submissionId,
         requesterName: _name.text,
         phone: _phone.text,
         organizationName: _organization.text,
@@ -635,6 +637,7 @@ class _QuoteFormState extends State<_QuoteForm> {
         controller.clear();
       }
       _serviceId = null;
+      _submissionId = createClientSubmissionId();
       _preferred = 'phone';
       setState(() {});
     } catch (error) {
@@ -724,6 +727,7 @@ class _ContactFormState extends State<_ContactForm> {
   final _subject = TextEditingController();
   final _message = TextEditingController();
   String _preferred = 'phone';
+  String _submissionId = createClientSubmissionId();
   bool _busy = false;
 
   String t(String key) => tr(widget.locale, key);
@@ -756,6 +760,7 @@ class _ContactFormState extends State<_ContactForm> {
     setState(() => _busy = true);
     try {
       final result = await widget.repository.submitContact(
+        clientSubmissionId: _submissionId,
         senderName: _name.text,
         email: _email.text,
         phone: _phone.text,
@@ -769,6 +774,7 @@ class _ContactFormState extends State<_ContactForm> {
         controller.clear();
       }
       _preferred = 'phone';
+      _submissionId = createClientSubmissionId();
       _key.currentState!.reset();
       setState(() {});
     } catch (error) {
