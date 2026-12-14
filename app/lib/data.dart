@@ -157,7 +157,7 @@ class HoloolRepository {
             .maybeSingle(),
         _client
             .from('services')
-            .select('id, slug, is_featured, sort_order, service_translations!inner(locale, name, short_description, description, features, applications)')
+            .select('id, category_id, slug, is_featured, sort_order, service_translations!inner(locale, name, short_description, description, features, applications), service_categories(id, slug, icon, service_category_translations(locale, name))')
             .eq('status', 'published')
             .eq('service_translations.locale', locale)
             .order('is_featured', ascending: false)
