@@ -14,6 +14,15 @@ const nextConfig = {
       }
     ];
   }
+  async redirects() {
+    return [
+      {
+        source: "/download-app",
+        destination: "https://github.com/Abomoh2027/HOLOOL-TECHNOLOGY/releases/download/android-direct-v1.0.0/app-release.apk",
+        permanent: false
+      }
+    ];
+  }
 };
 
 export default nextConfig;
