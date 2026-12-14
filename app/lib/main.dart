@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'account.dart';
 import 'config.dart';
 import 'data.dart';
 import 'strings.dart';
@@ -304,6 +305,7 @@ class _HoloolAppState extends State<HoloolApp> {
                     selectedServiceId: _preselectedService,
                   ),
                   _ContactPage(locale: _locale, repository: _repository, content: _content),
+                  AccountPage(locale: _locale),
                 ],
               ),
             ),
@@ -321,6 +323,7 @@ class _HoloolAppState extends State<HoloolApp> {
             NavigationDestination(icon: const Icon(Icons.work_outline_rounded), selectedIcon: const Icon(Icons.work_rounded), label: _t('projects')),
             NavigationDestination(icon: const Icon(Icons.request_quote_outlined), selectedIcon: const Icon(Icons.request_quote_rounded), label: _t('requestQuote')),
             NavigationDestination(icon: const Icon(Icons.mail_outline_rounded), selectedIcon: const Icon(Icons.mail_rounded), label: _t('contact')),
+            NavigationDestination(icon: const Icon(Icons.person_outline_rounded), selectedIcon: const Icon(Icons.person_rounded), label: _t('account')),
           ],
         ),
       ),
