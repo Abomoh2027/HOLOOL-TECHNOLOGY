@@ -350,10 +350,11 @@ class _AccountPageState extends State<AccountPage> {
     if (user == null) return;
     setState(() => _busy = true);
     try {
-      await _db.from('user_notification_preferences').update({
+      await _db.from('user_notification_preferences').upsert({
+        'user_id': user.id,
         'in_app_enabled': enabled,
         'updated_at': DateTime.now().toUtc().toIso8601String(),
-      }).eq('user_id', user.id);
+      });
       if (mounted) setState(() {
         _inAppNotificationsEnabled = enabled;
         _notice = t('notificationPreferencesSaved');
