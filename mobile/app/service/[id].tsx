@@ -4,7 +4,7 @@ import { Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { C } from "../../constants/theme";
 import { Button, Card, ErrorBox, LoadingState, Pill, Screen, SectionTitle, TopBar } from "../../components/ui";
-import { fetchServices, type ServiceItem } from "../../lib/api";
+import { fetchServices, readableError, type ServiceItem } from "../../lib/api";
 
 export default function ServiceDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -17,7 +17,7 @@ export default function ServiceDetailScreen() {
     fetchServices().then((rows) => {
       if (mounted) setService(rows.find((item) => item.id === id) || null);
     }).catch((e) => {
-      if (mounted) setError(e instanceof Error ? e.message : "تعذر تحميل بيانات الخدمة.");
+      if (mounted) setError(readableError(e));
     }).finally(() => { if (mounted) setLoading(false); });
     return () => { mounted = false; };
   }, [id]);

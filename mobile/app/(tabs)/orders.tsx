@@ -4,7 +4,7 @@ import { router, useFocusEffect } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { C } from "../../constants/theme";
 import { Button, Card, EmptyState, ErrorBox, LoadingState, Pill, Screen, SectionTitle, TopBar } from "../../components/ui";
-import { fetchMyOrders, fetchMyQuoteRequests, fetchMySupportTickets, formatDate, formatMoney, readableError, statusText } from "../../lib/api";
+import { fetchMyOrders, fetchMyQuoteRequests, fetchMySupportTickets, formatDate, formatMoney, priorityText, readableError, statusText } from "../../lib/api";
 import { useAuth } from "../../providers/auth-provider";
 
 export default function OrdersScreen() {
@@ -90,7 +90,7 @@ export default function OrdersScreen() {
                 <Pill tone={ticket.status === "resolved" || ticket.status === "closed" ? "success" : "warning"}>{statusText(ticket.status)}</Pill>
               </View>
               <Text style={{ color: C.textSoft, fontSize: 12, textAlign: "right" }}>{ticket.subject}</Text>
-              <Text style={{ color: C.muted, fontSize: 10, textAlign: "right" }}>التصنيف: {ticket.category || "عام"} · الأولوية: {ticket.priority}</Text>
+              <Text style={{ color: C.muted, fontSize: 10, textAlign: "right" }}>التصنيف: {({ technical: "تقنية", account: "الحساب", billing: "الفواتير", other: "أخرى" } as Record<string, string>)[ticket.category] || ticket.category || "عام"} · الأولوية: {priorityText(ticket.priority)}</Text>
               <Text style={{ color: C.muted, fontSize: 10, textAlign: "right" }}>تاريخ الفتح: {formatDate(ticket.created_at)}</Text>
             </Card>
           ))}
@@ -107,7 +107,7 @@ export default function OrdersScreen() {
                 <Pill tone={quote.status === "accepted" ? "success" : quote.status === "rejected" ? "danger" : "warning"}>{statusText(quote.status)}</Pill>
               </View>
               <Text style={{ color: C.textSoft, fontSize: 11, textAlign: "right", lineHeight: 18 }}>{quote.description}</Text>
-              <Text style={{ color: C.muted, fontSize: 10, textAlign: "right" }}>تاريخ الطلب: {formatDate(quote.created_at)} · الأولوية: {quote.priority}</Text>
+              <Text style={{ color: C.muted, fontSize: 10, textAlign: "right" }}>تاريخ الطلب: {formatDate(quote.created_at)} · الأولوية: {priorityText(quote.priority)}</Text>
               {quote.estimated_budget != null ? <Text style={{ color: C.primary, fontWeight: "800", fontSize: 12, textAlign: "right" }}>{formatMoney(quote.estimated_budget, quote.budget_currency)}</Text> : null}
             </Card>
           ))}

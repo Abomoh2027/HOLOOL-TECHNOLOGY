@@ -40,9 +40,35 @@ export type OrderRecord = {
   updated_at: string;
 };
 
+const authErrors: Record<string, string> = {
+  invalid_credentials: "البريد الإلكتروني أو كلمة المرور غير صحيحة.",
+  email_not_confirmed: "لم يتم تأكيد البريد الإلكتروني بعد. افتح رسالة التأكيد ثم أعد المحاولة.",
+  user_already_exists: "يوجد حساب مسجل بهذا البريد الإلكتروني.",
+  weak_password: "كلمة المرور ضعيفة. اختر كلمة مرور أقوى.",
+  over_request_rate_limit: "محاولات كثيرة. انتظر قليلاً ثم أعد المحاولة.",
+  over_email_send_rate_limit: "محاولات كثيرة. انتظر قليلاً ثم أعد المحاولة."
+};
+
 export function readableError(error: unknown) {
-  if (error instanceof Error && error.message) return error.message;
-  return "حدث خطأ غير متوقع. يرجى المحاولة مرة أخرى.";
+  const fallback = "حدث خطأ غير متوقع. يرجى المحاولة مرة أخرى.";
+  // Database errors from Supabase are plain objects, not Error instances.
+  const info = (error || {}) as { name?: string; message?: string; code?: string; context?: { status?: number } };
+  const message = typeof info.message === "string" ? info.message : "";
+
+  if (info.name === "FunctionsHttpError") {
+    const status = info.context?.status;
+    if (status === 401 || status === 403) return "يرجى تسجيل الدخول ثم إعادة المحاولة.";
+    if (status === 429) return "تم إرسال طلبات كثيرة. انتظر قليلاً ثم أعد المحاولة.";
+    if (status === 400) return "تعذر قبول البيانات. راجع الحقول ثم أعد المحاولة.";
+    return "الخدمة غير متاحة حالياً. يرجى المحاولة لاحقاً.";
+  }
+  if (info.name === "FunctionsFetchError" || /network request failed|failed to fetch/i.test(message)) {
+    return "تعذر الاتصال. تحقق من الإنترنت ثم أعد المحاولة.";
+  }
+  if (info.code && authErrors[info.code]) return authErrors[info.code];
+  if (/[\u0600-\u06FF]/.test(message)) return message;
+  if (info.code === "42501") return "لا تملك صلاحية تنفيذ هذه العملية.";
+  return info.code ? fallback + " (" + info.code + ")" : fallback;
 }
 
 export async function fetchServices(): Promise<ServiceItem[]> {
@@ -416,21 +442,29 @@ export async function createSupportTicket(input: {
   return data;
 }
 
+// A retry of the same order must reuse its key, so a lost response cannot create a duplicate.
+const pendingOrderKeys = new Map<string, string>();
+
 export async function createMobileOrder(input: {
   items: Array<{ type: "service" | "product" | "package"; id: string; quantity: number }>;
   customerNote?: string;
 }) {
   const db = getDb();
+  const signature = JSON.stringify(input.items);
+  const idempotencyKey = pendingOrderKeys.get(signature) ||
+    "android-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 14);
+  pendingOrderKeys.set(signature, idempotencyKey);
   const { data, error } = await db.rpc("create_mobile_order", {
     p_currency_code: "YER",
     p_items: input.items,
     p_organization_id: null,
     p_coupon_code: null,
-    p_idempotency_key: "android-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 14),
+    p_idempotency_key: idempotencyKey,
     p_customer_note: input.customerNote || null
   });
   if (error) throw error;
   if (!data?.ok) throw new Error(data?.error || "لم يتم إنشاء الطلب.");
+  pendingOrderKeys.delete(signature);
   return data;
 }
 
@@ -485,8 +519,18 @@ export function statusText(value: string | null | undefined) {
     cancelled: "ملغي",
     refunded: "مسترد",
     on_hold: "معلق",
-    replied: "تم الرد"
+    replied: "تم الرد",
+    open: "مفتوح",
+    in_progress: "قيد المعالجة",
+    waiting_customer: "بانتظار ردك",
+    waiting_vendor: "بانتظار المورد",
+    resolved: "تم الحل"
   };
+  return value ? labels[value] || value : "—";
+}
+
+export function priorityText(value: string | null | undefined) {
+  const labels: Record<string, string> = { low: "منخفضة", normal: "عادية", high: "عالية", urgent: "عاجلة" };
   return value ? labels[value] || value : "—";
 }
 

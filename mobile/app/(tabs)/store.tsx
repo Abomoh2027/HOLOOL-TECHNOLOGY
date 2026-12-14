@@ -4,7 +4,7 @@ import { router } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { C } from "../../constants/theme";
 import { Card, ErrorBox, IconButton, LoadingState, Pill, Screen, SectionTitle, TopBar, Button } from "../../components/ui";
-import { fetchStoreCatalog, formatMoney, type StoreItem } from "../../lib/api";
+import { fetchStoreCatalog, formatMoney, readableError, type StoreItem } from "../../lib/api";
 import { useCart } from "../../providers/cart-provider";
 
 export default function StoreScreen() {
@@ -18,7 +18,7 @@ export default function StoreScreen() {
     setLoading(true);
     setError("");
     try { setItems(await fetchStoreCatalog()); }
-    catch (e) { setError(e instanceof Error ? e.message : "تعذر تحميل المتجر."); }
+    catch (e) { setError(readableError(e)); }
     finally { setLoading(false); }
   }, []);
 

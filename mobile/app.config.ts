@@ -30,6 +30,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       ]
     },
     plugins: [
+      "./plugins/with-fixed-layout-direction",
       "expo-router",
       [
         "expo-notifications",
