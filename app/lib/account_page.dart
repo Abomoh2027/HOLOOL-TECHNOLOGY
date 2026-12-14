@@ -174,7 +174,7 @@ class _AccountPageState extends State<AccountPage> {
   Future<void> _syncLocale() async {
     final user = _user;
     if (user == null) return;
-    try { await _db.from('profiles').upsert({'id': user.id, 'locale': widget.locale}); } catch (_) {}
+    try { await _db.from('profiles').update({'locale': widget.locale}).eq('id', user.id); } catch (_) {}
   }
 
   Future<void> _authenticate() async {
@@ -224,13 +224,12 @@ class _AccountPageState extends State<AccountPage> {
     if (user == null) return;
     setState(() => _busy = true);
     try {
-      await _db.from('profiles').upsert({
-        'id': user.id,
+      await _db.from('profiles').update({
         'display_name': _name.text.trim(),
         'phone': _phone.text.trim().isEmpty ? null : _phone.text.trim(),
         'locale': widget.locale,
         'updated_at': DateTime.now().toUtc().toIso8601String(),
-      });
+      }).eq('id', user.id);
       if (mounted) setState(() => _notice = t('profileSaved'));
     } catch (_) { if (mounted) setState(() => _error = t('profileSaveFailed')); }
     finally { if (mounted) setState(() => _busy = false); }
