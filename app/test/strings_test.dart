@@ -11,4 +11,13 @@ void main() {
   test('unknown locale falls back to Arabic', () {
     expect(tr('fr', 'brand'), 'حُلول للتقنية');
   });
+  test('customer portal and service discovery are fully bilingual', () {
+    expect(tr('ar', 'customerPortal'), 'بوابة عملاء حُلول');
+    expect(tr('en', 'customerPortal'), 'Holool customer portal');
+    expect(tr('ar', 'searchServices'), 'ابحث عن خدمة...');
+    expect(tr('en', 'searchServices'), 'Search services...');
+    expect(tr('ar', 'myProjects'), 'مشاريعي');
+    expect(tr('en', 'myProjects'), 'My projects');
+  });
+
 }
