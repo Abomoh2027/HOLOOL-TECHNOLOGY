@@ -207,6 +207,7 @@ class _CustomerDashboardState extends State<_CustomerDashboard> {
       client.from('invoices').select('id, invoice_number, status, invoice_date, due_date, currency_code, total_amount, amount_paid, balance_due').neq('status', 'draft').order('created_at', ascending: false).limit(30),
       client.from('v_tickets').select('id, reference, subject, category, priority, status, created_at').order('created_at', ascending: false).limit(30),
       client.from('notifications').select('id, title, body, category, created_at, read_at, action_url').eq('user_id', userId).order('created_at', ascending: false).limit(30),
+      client.from('user_notification_preferences').select('in_app_enabled, email_enabled, whatsapp_enabled, sms_enabled').eq('user_id', userId).maybeSingle(),
     ]);
     return {
       'profile': results[0],
@@ -215,6 +216,7 @@ class _CustomerDashboardState extends State<_CustomerDashboard> {
       'invoices': results[3] as List,
       'tickets': results[4] as List,
       'notifications': results[5] as List,
+      'notificationPreferences': results[6] as Map<String, dynamic>?,
     };
   }
 
@@ -261,6 +263,48 @@ class _CustomerDashboardState extends State<_CustomerDashboard> {
               ...rows.take(5).map((row) => tile(Map<String, dynamic>.from(row as Map))),
           ],
         ),
+      ),
+    );
+  }
+
+  Future<void> _saveNotificationPreference(String key, bool value) async {
+    try {
+      await Supabase.instance.client.from('user_notification_preferences').upsert({
+        'user_id': widget.user.id,
+        key: value,
+      }, onConflict: 'user_id');
+      await _refresh();
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(t('accountPreferenceError'))),
+      );
+    }
+  }
+
+  Widget _notificationSettings(Map<String, dynamic>? preferences) {
+    final values = preferences ?? const <String, dynamic>{};
+    final colors = Theme.of(context).colorScheme;
+    Widget toggle(String key, String label, IconData icon, bool fallback) {
+      return SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        secondary: Icon(icon, color: colors.primary),
+        title: Text(label),
+        value: values[key] is bool ? values[key] as bool : fallback,
+        onChanged: (value) => _saveNotificationPreference(key, value),
+      );
+    }
+    return Card(
+      margin: const EdgeInsets.only(bottom: 14),
+      child: Padding(
+        padding: const EdgeInsets.all(15),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(t('accountNotificationSettings'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+          const SizedBox(height: 6),
+          toggle('in_app_enabled', t('accountInApp'), Icons.notifications_active_outlined, true),
+          toggle('email_enabled', t('accountEmailUpdates'), Icons.email_outlined, true),
+          toggle('whatsapp_enabled', t('accountWhatsAppUpdates'), Icons.chat_outlined, false),
+          toggle('sms_enabled', t('accountSmsUpdates'), Icons.sms_outlined, false),
+        ]),
       ),
     );
   }
@@ -344,6 +388,7 @@ class _CustomerDashboardState extends State<_CustomerDashboard> {
               _section(t('accountNotifications'), Icons.notifications_none_rounded, notifications, (row) =>
                 _simpleTile(row['title']?.toString() ?? '', row['body']?.toString() ?? '',
                   row['read_at'] == null ? 'new' : 'completed')),
+              _notificationSettings(data['notificationPreferences'] as Map<String, dynamic>?),
             ],
           ),
         );
