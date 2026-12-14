@@ -219,7 +219,7 @@ class _HoloolAppState extends State<HoloolApp> {
                 width: 38,
                 height: 38,
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(
+                  gradient: LinearGradient(
                     colors: [_accent, Color(0xFF3688B9)],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
