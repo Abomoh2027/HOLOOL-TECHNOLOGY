@@ -249,9 +249,9 @@ class _HoloolAppState extends State<HoloolApp> {
               tooltip: _t('appearance'),
               icon: const Icon(Icons.palette_outlined),
               onSelected: (value) {
-                if (value == 'dark') _setThemeMode(true);
-                else if (value == 'light') _setThemeMode(false);
-                else if (value.startsWith('palette:')) _setPalette(value.substring(8));
+                if (value == 'dark') { _setThemeMode(true); }
+                else if (value == 'light') { _setThemeMode(false); }
+                else if (value.startsWith('palette:')) { _setPalette(value.substring(8)); }
               },
               itemBuilder: (context) => [
                 PopupMenuItem(value: 'dark', child: Text(_t('darkTheme'))),
@@ -1030,7 +1030,7 @@ class _ProjectTile extends StatelessWidget {
                 width: double.infinity,
                 height: 164,
                 fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                errorBuilder: (_, _, _) => const SizedBox.shrink(),
               ),
             ),
           if ((item.extra['cover_url'] ?? '').toString().startsWith('http'))
@@ -1246,8 +1246,8 @@ class _LoadingPanel extends StatelessWidget {
   const _LoadingPanel();
 
   @override
-  Widget build(BuildContext context) => const _GlassPanel(
-        child: Padding(padding: EdgeInsets.all(14), child: Row(children: [SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)), SizedBox(width: 12), Text('…', style: TextStyle(color: _muted))])),
+  Widget build(BuildContext context) => _GlassPanel(
+        child: Padding(padding: const EdgeInsets.all(14), child: Row(children: [const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)), const SizedBox(width: 12), Text('…', style: TextStyle(color: _muted))])),
       );
 }
 
