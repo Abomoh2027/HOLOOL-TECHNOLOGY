@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -6,6 +7,15 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'config.dart';
 
 String _asString(dynamic value) => value == null ? '' : '$value';
+
+String createClientSubmissionId() {
+  final random = Random.secure();
+  final bytes = List<int>.generate(16, (_) => random.nextInt(256));
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  final hex = bytes.map((value) => value.toRadixString(16).padLeft(2, '0')).join();
+  return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}';
+}
 
 class ContentItem {
   const ContentItem({
@@ -236,6 +246,7 @@ class HoloolRepository {
   }
 
   Future<SubmissionResult> submitQuote({
+    required String clientSubmissionId,
     required String requesterName,
     required String phone,
     required String description,
@@ -252,6 +263,7 @@ class HoloolRepository {
     final response = await _client.functions.invoke(
       'submit-quote-request',
       body: {
+        'client_submission_id': clientSubmissionId,
         'requester_name': requesterName.trim(),
         'organization_name': _nullable(organizationName),
         'phone': phone.trim(),
@@ -281,6 +293,7 @@ class HoloolRepository {
   }
 
   Future<SubmissionResult> submitContact({
+    required String clientSubmissionId,
     required String senderName,
     required String subject,
     required String message,
@@ -292,6 +305,7 @@ class HoloolRepository {
     final response = await _client.functions.invoke(
       'submit-contact-message',
       body: {
+        'client_submission_id': clientSubmissionId,
         'sender_name': senderName.trim(),
         'subject': subject.trim(),
         'message': message.trim(),
