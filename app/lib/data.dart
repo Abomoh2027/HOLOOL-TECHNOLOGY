@@ -147,7 +147,7 @@ class HoloolRepository {
             .maybeSingle(),
         _client
             .from('services')
-            .select('id, slug, is_featured, sort_order, service_translations!inner(locale, name, short_description, description, features)')
+            .select('id, slug, is_featured, sort_order, service_translations!inner(locale, name, short_description, description, features, applications)')
             .eq('status', 'published')
             .eq('service_translations.locale', locale)
             .order('is_featured', ascending: false)
@@ -162,7 +162,7 @@ class HoloolRepository {
             .limit(40),
         _client
             .from('articles')
-            .select('id, slug, published_at, article_translations!inner(locale, title, excerpt)')
+            .select('id, slug, published_at, article_translations!inner(locale, title, excerpt, body)')
             .eq('status', 'published')
             .eq('article_translations.locale', locale)
             .not('published_at', 'is', null)
