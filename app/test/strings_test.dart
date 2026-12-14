@@ -18,4 +18,10 @@ void main() {
   test('unknown locale falls back to Arabic', () {
     expect(tr('fr', 'brand'), 'حُلول للتقنية');
   });
+  test('customer portal and service filters support both languages', () {
+    expect(tr('ar', 'accountRequests'), 'طلبات عروض الأسعار');
+    expect(tr('en', 'accountRequests'), 'Quote requests');
+    expect(tr('ar', 'allCategories'), 'كل التصنيفات');
+    expect(tr('en', 'allCategories'), 'All categories');
+  });
 }

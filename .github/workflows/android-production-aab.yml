@@ -79,6 +79,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: holool-android-production-aab
-          path: app/build/app/outputs/bundle/release/app-release.aab
+          path: app/build/app/outputs/bundle/release/app.aab
           if-no-files-found: error
           retention-days: 14

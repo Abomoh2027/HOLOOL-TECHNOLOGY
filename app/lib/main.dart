@@ -451,12 +451,46 @@ class _ServicesPage extends StatefulWidget {
 
 class _ServicesPageState extends State<_ServicesPage> {
   String _query = '';
+  String? _selectedCategoryId;
+
+  Map<String, String> _categories() {
+    final result = <String, String>{};
+    for (final item in widget.content.services) {
+      final id = item.extra['category_id']?.toString() ?? '';
+      if (id.isEmpty || result.containsKey(id)) continue;
+      final raw = item.extra['service_categories'];
+      final category = raw is Map
+          ? Map<String, dynamic>.from(raw)
+          : raw is List && raw.isNotEmpty && raw.first is Map
+              ? Map<String, dynamic>.from(raw.first as Map)
+              : <String, dynamic>{};
+      final translations = category['service_category_translations'];
+      final rows = translations is List
+          ? translations.whereType<Map>().toList()
+          : translations is Map ? [translations] : const [];
+      var label = (category['slug'] ?? '').toString();
+      for (final row in rows) {
+        if (row['locale']?.toString() == widget.locale &&
+            row['name']?.toString().trim().isNotEmpty == true) {
+          label = row['name'].toString();
+          break;
+        }
+      }
+      if (label.isNotEmpty) result[id] = label;
+    }
+    return result;
+  }
 
   @override
   Widget build(BuildContext context) {
     final locale = widget.locale;
     final query = _query.trim().toLowerCase();
+    final categories = _categories();
     final filtered = widget.content.services.where((item) {
+      if (_selectedCategoryId != null &&
+          item.extra['category_id']?.toString() != _selectedCategoryId) {
+        return false;
+      }
       if (query.isEmpty) return true;
       return item.title.toLowerCase().contains(query) ||
           item.description.toLowerCase().contains(query) ||
@@ -479,6 +513,28 @@ class _ServicesPageState extends State<_ServicesPage> {
             ),
           ),
         ),
+        if (categories.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 7,
+            runSpacing: 7,
+            children: [
+              ChoiceChip(
+                label: Text(tr(locale, 'allCategories')),
+                selected: _selectedCategoryId == null,
+                onSelected: (_) => setState(() => _selectedCategoryId = null),
+              ),
+              ...categories.entries.map((entry) => ChoiceChip(
+                label: Text(entry.value),
+                selected: _selectedCategoryId == entry.key,
+                onSelected: (_) => setState(() {
+                  _selectedCategoryId =
+                      _selectedCategoryId == entry.key ? null : entry.key;
+                }),
+              )),
+            ],
+          ),
+        ],
         const SizedBox(height: 16),
         if (widget.content.services.isEmpty)
           _EmptyPanel(text: tr(locale, 'noServices'))
@@ -617,6 +673,7 @@ class _QuoteFormState extends State<_QuoteForm> {
   final _description = TextEditingController();
   String _preferred = 'phone';
   String? _serviceId;
+  String _submissionId = createClientSubmissionId();
   bool _busy = false;
 
   bool get _ar => widget.locale == 'ar';
@@ -650,6 +707,7 @@ class _QuoteFormState extends State<_QuoteForm> {
     setState(() => _busy = true);
     try {
       final result = await widget.repository.submitQuote(
+        clientSubmissionId: _submissionId,
         requesterName: _name.text,
         phone: _phone.text,
         organizationName: _organization.text,
@@ -669,6 +727,7 @@ class _QuoteFormState extends State<_QuoteForm> {
         controller.clear();
       }
       _serviceId = null;
+      _submissionId = createClientSubmissionId();
       _preferred = 'phone';
       setState(() {});
     } catch (error) {
@@ -758,6 +817,7 @@ class _ContactFormState extends State<_ContactForm> {
   final _subject = TextEditingController();
   final _message = TextEditingController();
   String _preferred = 'phone';
+  String _submissionId = createClientSubmissionId();
   bool _busy = false;
 
   String t(String key) => tr(widget.locale, key);
@@ -790,6 +850,7 @@ class _ContactFormState extends State<_ContactForm> {
     setState(() => _busy = true);
     try {
       final result = await widget.repository.submitContact(
+        clientSubmissionId: _submissionId,
         senderName: _name.text,
         email: _email.text,
         phone: _phone.text,
@@ -803,6 +864,7 @@ class _ContactFormState extends State<_ContactForm> {
         controller.clear();
       }
       _preferred = 'phone';
+      _submissionId = createClientSubmissionId();
       _key.currentState!.reset();
       setState(() {});
     } catch (error) {
@@ -1001,6 +1063,15 @@ class _ServiceTile extends StatelessWidget {
                       .take(4).map((feature) => _Tag(label: feature)).toList(),
                 ),
               ],
+              if (_translationList(item, 'service_translations', 'applications').isNotEmpty) ...[
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: _translationList(item, 'service_translations', 'applications')
+                      .take(3).map((application) => _Tag(label: application)).toList(),
+                ),
+              ],
               const SizedBox(height: 9),
               Align(alignment: AlignmentDirectional.centerStart, child: TextButton.icon(onPressed: onRequest, icon: const Icon(Icons.arrow_forward_rounded, size: 16), label: Text(tr(locale, 'requestThisService')))),
             ])),
@@ -1091,6 +1162,29 @@ List<String> _translationList(ContentItem item, String relation, String key) {
   return const [];
 }
 
+String _extractArticleText(dynamic value) {
+  if (value == null) return '';
+  if (value is String || value is num) return value.toString();
+  if (value is List) {
+    return value.map(_extractArticleText)
+        .where((part) => part.trim().isNotEmpty)
+        .join('\\n\\n');
+  }
+  if (value is Map) {
+    final map = Map<String, dynamic>.from(value);
+    if (map['text'] is String) return map['text'] as String;
+    final parts = <String>[];
+    for (final key in const ['children', 'content', 'blocks', 'paragraphs', 'value']) {
+      if (map.containsKey(key)) {
+        final part = _extractArticleText(map[key]);
+        if (part.trim().isNotEmpty) parts.add(part);
+      }
+    }
+    return parts.join('\\n');
+  }
+  return '';
+}
+
 String _articleBody(ContentItem item) {
   final raw = item.extra['article_translations'];
   Map<String, dynamic>? translation;
@@ -1099,8 +1193,9 @@ String _articleBody(ContentItem item) {
   } else if (raw is Map) {
     translation = Map<String, dynamic>.from(raw);
   }
-  final body = (translation?['body'] ?? item.description).toString();
-  return body.replaceAll(RegExp(r'<[^>]*>'), '').trim();
+  final body = _extractArticleText(translation?['body']);
+  final text = body.isEmpty ? item.description : body;
+  return text.replaceAll(RegExp(r'<[^>]*>'), '').trim();
 }
 
 class _ExpandableContentTile extends StatelessWidget {

@@ -3,7 +3,7 @@ name: Publish direct Android APK
 on:
   push:
     branches:
-      - feat/android-client-app
+      - feat/android-full-experience
     paths:
       - 'app/**'
       - '.github/workflows/android-direct-download.yml'
@@ -66,8 +66,8 @@ jobs:
       - name: Publish direct download release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: android-direct-v1.0.0
-          name: "Holool Android 1.0.0 — Direct Download"
+          tag_name: android-direct-v1.1.0
+          name: "Holool Android 1.1.0 — Direct Download"
           body: |
             Direct-install Android package for Holool Technology.
             
