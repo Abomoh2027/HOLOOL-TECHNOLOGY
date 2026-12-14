@@ -34,7 +34,6 @@ class _AccountPageState extends State<AccountPage> {
   String? _notice;
   String? _error;
 
-  List<String> _organizationIds = [];
   List<Map<String, dynamic>> _requests = [];
   List<Map<String, dynamic>> _quotes = [];
   List<Map<String, dynamic>> _versions = [];
@@ -244,7 +243,6 @@ class _AccountPageState extends State<AccountPage> {
       ]);
       if (!mounted) return;
       setState(() {
-        _organizationIds = organizationIds;
         _requests = result[0]; _quotes = result[1]; _projects = result[2];
         _invoices = result[3]; _payments = result[4]; _tickets = result[5];
         _notifications = result[6]; _documents = result[7];
@@ -259,7 +257,7 @@ class _AccountPageState extends State<AccountPage> {
   void _clearData() {
     if (!mounted) return;
     setState(() {
-      _organizationIds = []; _requests = []; _quotes = []; _versions = []; _projects = []; _tasks = [];
+      _requests = []; _quotes = []; _versions = []; _projects = []; _tasks = [];
       _invoices = []; _payments = []; _tickets = []; _messages = [];
       _notifications = []; _documents = []; _loading = false;
     });
