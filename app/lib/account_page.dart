@@ -392,7 +392,7 @@ class _AccountPageState extends State<AccountPage> {
         Icon(icon, color: const Color(0xFF43D5E8), size: 20),
         const SizedBox(width: 9),
         Expanded(child: Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900))),
-        if (action != null) action,
+        ?action,
       ]),
       const SizedBox(height: 12),
       if (content.isEmpty) Text(t('noItems'), style: const TextStyle(color: Color(0xFF9FB0C4), fontSize: 13))
