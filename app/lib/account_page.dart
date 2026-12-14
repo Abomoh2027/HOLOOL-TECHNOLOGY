@@ -214,13 +214,14 @@ class _AccountPageState extends State<AccountPage> {
             .select('id,title,body,category,created_at,read_at')
             .eq('user_id', user.id).eq('channel', 'in_app')
             .order('created_at', ascending: false).limit(40)),
-        _rows(() => _scopeToCustomer(
-              _db.from('files_metadata').select(
-                  'id,bucket_id,object_name,original_file_name,mime_type,byte_size,created_at'),
-              ownerField: 'owner_user_id',
-              userId: user.id,
-              organizationIds: organizationIds,
-            ).order('created_at', ascending: false).limit(40)),
+        _rows(() {
+          final query = _db.from('files_metadata').select(
+              'id,bucket_id,object_name,original_file_name,mime_type,byte_size,created_at');
+          final scope = organizationIds.isEmpty
+              ? query.or('uploaded_by.eq.${user.id},owner_user_id.eq.${user.id}')
+              : query.or('uploaded_by.eq.${user.id},owner_user_id.eq.${user.id},organization_id.in.(${organizationIds.join(',')})');
+          return scope.order('created_at', ascending: false).limit(40);
+        }),
       ]);
       final quoteIds = result[1].map((row) => row['id']).whereType<String>().toList();
       final projectIds = result[2].map((row) => row['id']).whereType<String>().toList();
