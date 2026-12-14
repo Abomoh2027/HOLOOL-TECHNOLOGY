@@ -3,6 +3,8 @@ import 'package:file_picker/file_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'data.dart';
+
 import 'config.dart';
 import 'strings.dart';
 
@@ -678,6 +680,7 @@ class _CustomerDashboardState extends State<_CustomerDashboard> {
       } catch (_) {
         if (metadataCreated) {
           try {
+            await client.storage.from(bucket).remove([objectName]);
             await client.from('files_metadata')
                 .delete()
                 .eq('bucket_id', bucket)
