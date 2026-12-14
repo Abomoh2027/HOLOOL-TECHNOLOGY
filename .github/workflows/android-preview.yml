@@ -1,0 +1,96 @@
+name: Android Preview APK
+
+on:
+  push:
+    branches:
+      - feature/android-app-expo-20261213
+    paths:
+      - "mobile/**"
+      - ".github/workflows/android-preview.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-preview-\${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Typecheck and build Android APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      EXPO_NO_TELEMETRY: "1"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: "22.13.1"
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+
+      - name: Install Android 37 preview platform and build tools
+        run: |
+          sdkmanager --licenses <<'EOF'
+          y
+          y
+          y
+          y
+          y
+          y
+          y
+          y
+          y
+          y
+          EOF
+          sdkmanager --channel=3 "platforms;android-37.0" "build-tools;37.0.0" "platform-tools"
+          sdkmanager --list --channel=3 | grep -E "platforms;android-37.0|build-tools;37" | head -n 20
+
+      - name: Configure public Supabase client environment
+        working-directory: mobile
+        run: |
+          cp .env.example .env
+          npm run prepare
+
+      - name: Install JavaScript dependencies
+        working-directory: mobile
+        run: npm install
+
+      - name: Validate Expo SDK dependency compatibility
+        working-directory: mobile
+        run: npm run setup
+
+      - name: TypeScript validation
+        working-directory: mobile
+        run: npm run typecheck
+
+      - name: Generate standalone Android release APK
+        working-directory: mobile
+        run: npm run build:android:release
+
+      - name: Verify the JavaScript bundle is embedded in the APK
+        working-directory: mobile
+        run: |
+          unzip -l android/app/build/outputs/apk/release/app-release.apk | grep -F "assets/index.android.bundle"
+
+      - name: Upload installable preview APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: holool-technology-android-preview
+          path: mobile/android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+          retention-days: 30
