@@ -34,6 +34,7 @@ class _AccountPageState extends State<AccountPage> {
   String? _notice;
   String? _error;
 
+  List<String> _organizationIds = [];
   List<Map<String, dynamic>> _requests = [];
   List<Map<String, dynamic>> _quotes = [];
   List<Map<String, dynamic>> _versions = [];
@@ -134,6 +135,17 @@ class _AccountPageState extends State<AccountPage> {
     }
   }
 
+  dynamic _scopeToCustomer(dynamic query, {
+    required String ownerField,
+    required String userId,
+    required List<String> organizationIds,
+  }) {
+    if (organizationIds.isEmpty) return query.eq(ownerField, userId);
+    return query.or(
+      '$ownerField.eq.$userId,organization_id.in.(${organizationIds.join(',')})',
+    );
+  }
+
   Future<void> _loadData() async {
     final user = _user;
     if (user == null) { _clearData(); return; }
@@ -145,33 +157,71 @@ class _AccountPageState extends State<AccountPage> {
         _name.text = (profile['display_name'] ?? '').toString();
         _phone.text = (profile['phone'] ?? '').toString();
       }
+      final membershipRows = await _rows(() => _db
+          .from('organization_memberships')
+          .select('organization_id')
+          .eq('user_id', user.id)
+          .eq('status', 'active'));
+      final organizationIds = membershipRows
+          .map((row) => row['organization_id']?.toString() ?? '')
+          .where((id) => id.isNotEmpty)
+          .toSet()
+          .toList(growable: false);
+
       final result = await Future.wait<List<Map<String, dynamic>>>([
-        _rows(() => _db.from('quote_requests')
-            .select('id,reference_code,status,description,created_at,expected_timeline')
-            .eq('customer_user_id', user.id).order('created_at', ascending: false).limit(30)),
-        _rows(() => _db.from('quotes')
-            .select('id,quote_number,status,current_version,sent_at,accepted_at')
-            .eq('customer_user_id', user.id).order('created_at', ascending: false).limit(30)),
-        _rows(() => _db.from('projects')
-            .select('id,project_code,name,description,status,progress_percent,target_end_date')
-            .eq('customer_user_id', user.id).order('created_at', ascending: false).limit(30)),
-        _rows(() => _db.from('invoices')
-            .select('id,invoice_number,status,due_date,currency_code,total_amount,amount_paid,balance_due')
-            .eq('customer_user_id', user.id).neq('status', 'draft')
-            .order('created_at', ascending: false).limit(30)),
-        _rows(() => _db.from('payments')
-            .select('id,payment_number,amount,currency_code,method,status,submitted_at')
-            .eq('customer_user_id', user.id).order('submitted_at', ascending: false).limit(30)),
-        _rows(() => _db.from('support_tickets')
-            .select('id,ticket_number,subject,description,status,priority,created_at')
-            .eq('requester_user_id', user.id).order('created_at', ascending: false).limit(30)),
+        _rows(() => _scopeToCustomer(
+              _db.from('quote_requests').select(
+                  'id,reference_code,status,description,created_at,expected_timeline'),
+              ownerField: 'customer_user_id',
+              userId: user.id,
+              organizationIds: organizationIds,
+            ).order('created_at', ascending: false).limit(30)),
+        _rows(() => _scopeToCustomer(
+              _db.from('quotes').select(
+                  'id,quote_number,status,current_version,sent_at,accepted_at,customer_user_id'),
+              ownerField: 'customer_user_id',
+              userId: user.id,
+              organizationIds: organizationIds,
+            ).order('created_at', ascending: false).limit(30)),
+        _rows(() => _scopeToCustomer(
+              _db.from('projects').select(
+                  'id,project_code,name,description,status,progress_percent,target_end_date'),
+              ownerField: 'customer_user_id',
+              userId: user.id,
+              organizationIds: organizationIds,
+            ).order('created_at', ascending: false).limit(30)),
+        _rows(() => _scopeToCustomer(
+              _db.from('invoices').select(
+                  'id,invoice_number,status,due_date,currency_code,total_amount,amount_paid,balance_due'),
+              ownerField: 'customer_user_id',
+              userId: user.id,
+              organizationIds: organizationIds,
+            ).neq('status', 'draft').order('created_at', ascending: false).limit(30)),
+        _rows(() => _scopeToCustomer(
+              _db.from('payments').select(
+                  'id,payment_number,amount,currency_code,method,status,submitted_at'),
+              ownerField: 'customer_user_id',
+              userId: user.id,
+              organizationIds: organizationIds,
+            ).order('submitted_at', ascending: false).limit(30)),
+        _rows(() => _scopeToCustomer(
+              _db.from('support_tickets').select(
+                  'id,ticket_number,subject,description,status,priority,created_at,requester_user_id'),
+              ownerField: 'requester_user_id',
+              userId: user.id,
+              organizationIds: organizationIds,
+            ).order('created_at', ascending: false).limit(30)),
         _rows(() => _db.from('notifications')
             .select('id,title,body,category,created_at,read_at')
             .eq('user_id', user.id).eq('channel', 'in_app')
             .order('created_at', ascending: false).limit(40)),
-        _rows(() => _db.from('files_metadata')
-            .select('id,bucket_id,object_name,original_file_name,mime_type,byte_size,created_at')
-            .eq('owner_user_id', user.id).order('created_at', ascending: false).limit(40)),
+        _rows(() => _scopeToCustomer(
+              _db.from('files_metadata').select(
+                  'id,bucket_id,object_name,original_file_name,mime_type,byte_size,created_at'),
+              ownerField: 'owner_user_id',
+              userId: user.id,
+              organizationIds: organizationIds,
+            ).order('created_at', ascending: false).limit(40)),
       ]);
       final quoteIds = result[1].map((row) => row['id']).whereType<String>().toList();
       final projectIds = result[2].map((row) => row['id']).whereType<String>().toList();
@@ -194,6 +244,7 @@ class _AccountPageState extends State<AccountPage> {
       ]);
       if (!mounted) return;
       setState(() {
+        _organizationIds = organizationIds;
         _requests = result[0]; _quotes = result[1]; _projects = result[2];
         _invoices = result[3]; _payments = result[4]; _tickets = result[5];
         _notifications = result[6]; _documents = result[7];
@@ -208,7 +259,7 @@ class _AccountPageState extends State<AccountPage> {
   void _clearData() {
     if (!mounted) return;
     setState(() {
-      _requests = []; _quotes = []; _versions = []; _projects = []; _tasks = [];
+      _organizationIds = []; _requests = []; _quotes = []; _versions = []; _projects = []; _tasks = [];
       _invoices = []; _payments = []; _tickets = []; _messages = [];
       _notifications = []; _documents = []; _loading = false;
     });
@@ -508,7 +559,7 @@ class _AccountPageState extends State<AccountPage> {
             _record(quote['quote_number']?.toString() ?? t('quote'),
               version == null ? '' : _amount(version['total_amount'], version['currency_code']),
               quote['status'], trailing: version == null ? null : '${t('validUntil')}: ${_date(version['valid_until'])}'),
-            if (quote['status'] == 'sent' && version?['status'] == 'sent')
+            if (quote['status'] == 'sent' && version?['status'] == 'sent' && quote['customer_user_id']?.toString() == user.id)
               Wrap(spacing: 4, runSpacing: 4, children: [
                 TextButton.icon(onPressed: _busy ? null : () => _answerQuote(quote, 'accepted'), icon: const Icon(Icons.check_circle_outline, size: 16), label: Text(t('acceptQuote'))),
                 TextButton.icon(onPressed: _busy ? null : () => _answerQuote(quote, 'revision_requested'), icon: const Icon(Icons.edit_note, size: 16), label: Text(t('requestRevision'))),
