@@ -212,7 +212,7 @@ class _CustomerDashboardState extends State<_CustomerDashboard> {
 
   Future<void> _refresh() async {
     setState(() => _data = _load());
-    await _data;
+    try { await _data; } catch (_) { /* FutureBuilder renders the error state. */ }
   }
 
   String _status(String value) {
