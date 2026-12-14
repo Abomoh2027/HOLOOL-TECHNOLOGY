@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -593,6 +594,117 @@ class _CustomerDashboardState extends State<_CustomerDashboard> {
     }
   }
 
+  Future<void> _uploadTicketAttachment(Map<String, dynamic> ticket) async {
+    try {
+      final file = await FilePicker.pickFile(
+        type: FileType.custom,
+        allowedExtensions: ['pdf', 'jpg', 'jpeg', 'png', 'webp', 'txt'],
+      );
+      if (file == null) return;
+      final fileLength = file.lengthSync() ?? await file.length() ?? 0;
+      if (fileLength <= 0 || fileLength > 15 * 1024 * 1024) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(t('accountAttachmentSizeError'))),
+          );
+        }
+        return;
+      }
+      final extension = (file.extension ?? '').toLowerCase();
+      const mimeTypes = {
+        'pdf': 'application/pdf',
+        'jpg': 'image/jpeg',
+        'jpeg': 'image/jpeg',
+        'png': 'image/png',
+        'webp': 'image/webp',
+        'txt': 'text/plain',
+      };
+      final mimeType = mimeTypes[extension];
+      if (mimeType == null) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(t('accountAttachmentTypeError'))),
+          );
+        }
+        return;
+      }
+      final bytes = await file.readAsBytes();
+      if (bytes.lengthInBytes > 15 * 1024 * 1024) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(t('accountAttachmentSizeError'))),
+          );
+        }
+        return;
+      }
+
+      final client = Supabase.instance.client;
+      final bucket = 'support-attachments';
+      final ticketId = ticket['id'].toString();
+      final requestId = createClientSubmissionId();
+      final safeName = file.name.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
+      final objectName = '${widget.user.id}/$ticketId/$requestId-$safeName';
+
+      setState(() => _busy = true);
+      var metadataCreated = false;
+      try {
+        await client.from('files_metadata').insert({
+          'bucket_id': bucket,
+          'object_name': objectName,
+          'original_file_name': file.name,
+          'mime_type': mimeType,
+          'byte_size': bytes.lengthInBytes,
+          'uploaded_by': widget.user.id,
+          'owner_user_id': widget.user.id,
+          'resource_type': 'support_ticket',
+          'resource_id': ticketId,
+          'metadata': {'source': 'android', 'attachment_kind': 'support'},
+        });
+        metadataCreated = true;
+        await client.storage.from(bucket).uploadBinary(
+          objectName,
+          bytes,
+          fileOptions: FileOptions(
+            contentType: mimeType,
+            upsert: false,
+          ),
+        );
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(t('accountAttachmentUploaded'))),
+          );
+        }
+        await _refresh();
+      } catch (_) {
+        if (metadataCreated) {
+          try {
+            await client.from('files_metadata')
+                .delete()
+                .eq('bucket_id', bucket)
+                .eq('object_name', objectName)
+                .eq('uploaded_by', widget.user.id);
+          } catch (cleanupError) {
+            debugPrint('Attachment metadata cleanup failed: $cleanupError');
+          }
+        }
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(t('accountAttachmentUploadError'))),
+          );
+        }
+      } finally {
+        if (mounted) setState(() => _busy = false);
+      }
+    } catch (error) {
+      debugPrint('Support attachment picker failed: $error');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(t('accountAttachmentUploadError'))),
+        );
+      }
+    }
+  }
+
   Future<void> _openDocument(Map<String, dynamic> file) async {
     try {
       final url = await Supabase.instance.client.storage
@@ -805,13 +917,21 @@ class _CustomerDashboardState extends State<_CustomerDashboard> {
                     child: Text(message['body']?.toString() ?? '',
                       style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant)),
                   )),
-                  Align(
-                    alignment: AlignmentDirectional.centerEnd,
-                    child: TextButton.icon(
-                      onPressed: () => _replyToTicket(Map<String, dynamic>.from(row)),
-                      icon: const Icon(Icons.reply_rounded, size: 16),
-                      label: Text(t('accountReplyToTicket')),
-                    ),
+                  Wrap(
+                    alignment: WrapAlignment.end,
+                    spacing: 4,
+                    children: [
+                      TextButton.icon(
+                        onPressed: _busy ? null : () => _uploadTicketAttachment(Map<String, dynamic>.from(row)),
+                        icon: const Icon(Icons.attach_file_rounded, size: 16),
+                        label: Text(t('accountAttachFile')),
+                      ),
+                      TextButton.icon(
+                        onPressed: _busy ? null : () => _replyToTicket(Map<String, dynamic>.from(row)),
+                        icon: const Icon(Icons.reply_rounded, size: 16),
+                        label: Text(t('accountReplyToTicket')),
+                      ),
+                    ],
                   ),
                 ]);
               }, action: IconButton(
