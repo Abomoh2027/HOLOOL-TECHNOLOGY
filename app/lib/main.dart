@@ -1,18 +1,36 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'config.dart';
 import 'data.dart';
 import 'strings.dart';
 
-const _background = Color(0xFF07111F);
-const _surface = Color(0xFF101F32);
-const _surfaceAlt = Color(0xFF162941);
-const _accent = Color(0xFF43D5E8);
-const _accentWarm = Color(0xFFFFC875);
-const _muted = Color(0xFF9FB0C4);
-const _text = Color(0xFFF4F7FB);
+Color _background = const Color(0xFF07111F);
+Color _surface = const Color(0xFF101F32);
+Color _surfaceAlt = const Color(0xFF162941);
+Color _accent = const Color(0xFF43D5E8);
+Color _accentWarm = const Color(0xFFFFC875);
+Color _muted = const Color(0xFF9FB0C4);
+Color _text = const Color(0xFFF4F7FB);
+
+void _applyPalette(String palette, bool dark) {
+  final colors = <String, List<Color>>{
+    'ocean': dark
+        ? [const Color(0xFF07111F), const Color(0xFF101F32), const Color(0xFF162941), const Color(0xFF43D5E8), const Color(0xFFFFC875), const Color(0xFF9FB0C4), const Color(0xFFF4F7FB)]
+        : [const Color(0xFFF4F8FC), const Color(0xFFFFFFFF), const Color(0xFFEAF1F8), const Color(0xFF087F9B), const Color(0xFFB66A13), const Color(0xFF64748B), const Color(0xFF142337)],
+    'violet': dark
+        ? [const Color(0xFF100D20), const Color(0xFF1C1732), const Color(0xFF292044), const Color(0xFFB6A0FF), const Color(0xFFFFC4A8), const Color(0xFFB7AECF), const Color(0xFFF7F3FF)]
+        : [const Color(0xFFF7F5FC), const Color(0xFFFFFFFF), const Color(0xFFEFEAF9), const Color(0xFF7050C8), const Color(0xFFB66B46), const Color(0xFF706783), const Color(0xFF241B3B)],
+    'emerald': dark
+        ? [const Color(0xFF071914), const Color(0xFF10271F), const Color(0xFF18372B), const Color(0xFF5AD6A0), const Color(0xFFFFD28A), const Color(0xFFA4C7B7), const Color(0xFFF1FBF5)]
+        : [const Color(0xFFF2FAF5), const Color(0xFFFFFFFF), const Color(0xFFE5F3EA), const Color(0xFF16865B), const Color(0xFFB47725), const Color(0xFF5E7869), const Color(0xFF183629)],
+  };
+  final c = colors[palette] ?? colors['ocean']!;
+  _background = c[0]; _surface = c[1]; _surfaceAlt = c[2];
+  _accent = c[3]; _accentWarm = c[4]; _muted = c[5]; _text = c[6];
+}
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -42,6 +60,8 @@ class _HoloolAppState extends State<HoloolApp> {
   late final HoloolRepository _repository =
       HoloolRepository(preferences: widget.preferences);
   String _locale = 'ar';
+  String _palette = 'ocean';
+  ThemeMode _themeMode = ThemeMode.dark;
   int _tab = 0;
   bool _loading = true;
   bool _loadFailed = false;
@@ -58,6 +78,12 @@ class _HoloolAppState extends State<HoloolApp> {
 
   Future<void> _initialize() async {
     final savedLocale = await widget.preferences.getString('holool.locale');
+    final savedPalette = await widget.preferences.getString('holool.palette');
+    final savedTheme = await widget.preferences.getString('holool.theme');
+    final dark = savedTheme != 'light';
+    _palette = ['ocean', 'violet', 'emerald'].contains(savedPalette) ? savedPalette! : 'ocean';
+    _themeMode = dark ? ThemeMode.dark : ThemeMode.light;
+    _applyPalette(_palette, dark);
     if (!mounted) return;
     setState(() {
       _locale = savedLocale == 'en' ? 'en' : 'ar';
@@ -96,6 +122,22 @@ class _HoloolAppState extends State<HoloolApp> {
     await _refresh();
   }
 
+  Future<void> _setThemeMode(bool dark) async {
+    setState(() {
+      _themeMode = dark ? ThemeMode.dark : ThemeMode.light;
+      _applyPalette(_palette, dark);
+    });
+    await widget.preferences.setString('holool.theme', dark ? 'dark' : 'light');
+  }
+
+  Future<void> _setPalette(String palette) async {
+    setState(() {
+      _palette = palette;
+      _applyPalette(palette, _themeMode == ThemeMode.dark);
+    });
+    await widget.preferences.setString('holool.palette', palette);
+  }
+
   void _openRequest({String? serviceId}) {
     setState(() {
       _preselectedService = serviceId;
@@ -107,54 +149,62 @@ class _HoloolAppState extends State<HoloolApp> {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = ColorScheme.fromSeed(
-      seedColor: _accent,
-      brightness: Brightness.dark,
-      surface: _surface,
-    ).copyWith(
-      primary: _accent,
-      secondary: _accentWarm,
-      surface: _surface,
-      onSurface: _text,
-    );
-    final theme = ThemeData(
-      useMaterial3: true,
-      brightness: Brightness.dark,
-      colorScheme: colorScheme,
-      scaffoldBackgroundColor: _background,
-      appBarTheme: const AppBarTheme(
-        backgroundColor: _background,
-        foregroundColor: _text,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-      ),
-      inputDecorationTheme: InputDecorationTheme(
-        filled: true,
-        fillColor: _surfaceAlt,
-        labelStyle: const TextStyle(color: _muted),
-        hintStyle: const TextStyle(color: _muted),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide(color: Colors.white.withValues(alpha: .08)),
+    ThemeData buildTheme(Brightness brightness) {
+      final colorScheme = ColorScheme.fromSeed(
+        seedColor: _accent,
+        brightness: brightness,
+        surface: _surface,
+      ).copyWith(
+        primary: _accent,
+        secondary: _accentWarm,
+        surface: _surface,
+        onSurface: _text,
+      );
+      return ThemeData(
+        useMaterial3: true,
+        brightness: brightness,
+        colorScheme: colorScheme,
+        scaffoldBackgroundColor: _background,
+        appBarTheme: AppBarTheme(
+          backgroundColor: _background,
+          foregroundColor: _text,
+          elevation: 0,
+          scrolledUnderElevation: 0,
         ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide(color: Colors.white.withValues(alpha: .08)),
+        inputDecorationTheme: InputDecorationTheme(
+          filled: true,
+          fillColor: _surfaceAlt,
+          labelStyle: TextStyle(color: _muted),
+          hintStyle: TextStyle(color: _muted),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: BorderSide(color: _muted.withValues(alpha: .18)),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: BorderSide(color: _muted.withValues(alpha: .18)),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: BorderSide(color: _accent, width: 1.5),
+          ),
         ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: _accent, width: 1.4),
+        snackBarTheme: const SnackBarThemeData(behavior: SnackBarBehavior.floating),
+        dividerTheme: DividerThemeData(color: _muted.withValues(alpha: .18)),
+        textTheme: ThemeData(brightness: brightness).textTheme.apply(
+          bodyColor: _text,
+          displayColor: _text,
+          fontFamily: 'sans-serif',
         ),
-      ),
-      snackBarTheme: const SnackBarThemeData(
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
+      );
+    }
 
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: _t('brand'),
-      theme: theme,
+      theme: buildTheme(Brightness.light),
+      darkTheme: buildTheme(Brightness.dark),
+      themeMode: _themeMode,
       builder: (context, child) => Directionality(
         textDirection: _isArabic ? TextDirection.rtl : TextDirection.ltr,
         child: child ?? const SizedBox.shrink(),
@@ -175,7 +225,7 @@ class _HoloolAppState extends State<HoloolApp> {
                   ),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: const Icon(Icons.hub_rounded, color: _background, size: 23),
+                child: Icon(Icons.hub_rounded, color: _background, size: 23),
               ),
               const SizedBox(width: 11),
               Expanded(
@@ -193,6 +243,23 @@ class _HoloolAppState extends State<HoloolApp> {
               onPressed: _toggleLocale,
               icon: const Icon(Icons.translate_rounded, size: 19),
               label: Text(_isArabic ? 'EN' : 'عربي'),
+            ),
+            PopupMenuButton<String>(
+              tooltip: _t('appearance'),
+              icon: const Icon(Icons.palette_outlined),
+              onSelected: (value) {
+                if (value == 'dark') _setThemeMode(true);
+                else if (value == 'light') _setThemeMode(false);
+                else if (value.startsWith('palette:')) _setPalette(value.substring(8));
+              },
+              itemBuilder: (context) => [
+                PopupMenuItem(value: 'dark', child: Text(_t('darkTheme'))),
+                PopupMenuItem(value: 'light', child: Text(_t('lightTheme'))),
+                const PopupMenuDivider(),
+                PopupMenuItem(value: 'palette:ocean', child: Text(_t('oceanPalette'))),
+                PopupMenuItem(value: 'palette:violet', child: Text(_t('violetPalette'))),
+                PopupMenuItem(value: 'palette:emerald', child: Text(_t('emeraldPalette'))),
+              ],
             ),
             const SizedBox(width: 8),
           ],
@@ -339,7 +406,7 @@ class _HomePage extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(about, style: const TextStyle(color: _muted, height: 1.8)),
+                Text(about, style: TextStyle(color: _muted, height: 1.8)),
                 const SizedBox(height: 16),
                 _CompanyLine(icon: Icons.location_on_outlined, label: t('addressLabel'), value: _companyText(company, _ar ? 'address_ar' : 'address_en', 'اليمن - صنعاء')),
                 _CompanyLine(icon: Icons.alternate_email_rounded, label: t('emailLabel'), value: _companyText(company, 'email', '')),
@@ -362,32 +429,62 @@ class _HomePage extends StatelessWidget {
           else
             ...content.faqs.map((item) => _ExpandableContentTile(item: item, isFaq: true)),
           const SizedBox(height: 24),
-          Center(child: Text(t('allRights'), style: const TextStyle(color: _muted, fontSize: 12))),
+          Center(child: Text(t('allRights'), style: TextStyle(color: _muted, fontSize: 12))),
         ],
       ),
     );
   }
 }
 
-class _ServicesPage extends StatelessWidget {
+class _ServicesPage extends StatefulWidget {
   const _ServicesPage({required this.locale, required this.content, required this.onRequest});
   final String locale;
   final AppContent content;
   final void Function({String? serviceId}) onRequest;
 
   @override
+  State<_ServicesPage> createState() => _ServicesPageState();
+}
+
+class _ServicesPageState extends State<_ServicesPage> {
+  String _query = '';
+
+  @override
   Widget build(BuildContext context) {
+    final locale = widget.locale;
+    final query = _query.trim().toLowerCase();
+    final filtered = widget.content.services.where((item) {
+      if (query.isEmpty) return true;
+      return item.title.toLowerCase().contains(query) ||
+          item.description.toLowerCase().contains(query) ||
+          item.secondary.toLowerCase().contains(query);
+    }).toList(growable: false);
+
     return ListView(
       padding: const EdgeInsets.all(18),
       children: [
         _PageIntro(title: tr(locale, 'services'), subtitle: tr(locale, 'heroBody')),
+        const SizedBox(height: 14),
+        TextField(
+          onChanged: (value) => setState(() => _query = value),
+          decoration: InputDecoration(
+            prefixIcon: const Icon(Icons.search_rounded),
+            hintText: tr(locale, 'searchServices'),
+            suffixIcon: _query.isEmpty ? null : IconButton(
+              onPressed: () => setState(() => _query = ''),
+              icon: const Icon(Icons.close_rounded),
+            ),
+          ),
+        ),
         const SizedBox(height: 16),
-        if (content.services.isEmpty)
+        if (widget.content.services.isEmpty)
           _EmptyPanel(text: tr(locale, 'noServices'))
+        else if (filtered.isEmpty)
+          _EmptyPanel(text: tr(locale, 'noSearchResults'))
         else
-          ...content.services.map((item) => Padding(
+          ...filtered.map((item) => Padding(
                 padding: const EdgeInsets.only(bottom: 11),
-                child: _ServiceTile(item: item, locale: locale, onRequest: () => onRequest(serviceId: item.id)),
+                child: _ServiceTile(item: item, locale: locale, onRequest: () => widget.onRequest(serviceId: item.id)),
               )),
       ],
     );
@@ -415,7 +512,7 @@ class _ProjectsPage extends StatelessWidget {
           const SizedBox(height: 14),
           Text(
             tr(locale, 'demoNotice'),
-            style: const TextStyle(color: _muted, fontSize: 12, height: 1.6),
+            style: TextStyle(color: _muted, fontSize: 12, height: 1.6),
           ),
         ],
       );
@@ -472,17 +569,17 @@ class _ContactPage extends StatelessWidget {
         _GlassPanel(
           child: Column(
             children: [
-              _CompanyLine(icon: Icons.phone_outlined, label: tr(locale, 'phoneLabel'), value: phone),
-              _CompanyLine(icon: Icons.chat_outlined, label: 'WhatsApp', value: whatsapp),
-              _CompanyLine(icon: Icons.mail_outline_rounded, label: tr(locale, 'emailLabel'), value: email),
-              _CompanyLine(icon: Icons.location_on_outlined, label: tr(locale, 'addressLabel'), value: address),
+              _CompanyLine(icon: Icons.phone_outlined, label: tr(locale, 'phoneLabel'), value: phone, onTap: phone.isEmpty ? null : () => launchUrl(Uri(scheme: 'tel', path: phone.split('·').first.trim()))),
+              _CompanyLine(icon: Icons.chat_outlined, label: 'WhatsApp', value: whatsapp, onTap: whatsapp.isEmpty ? null : () => launchUrl(Uri.parse('https://wa.me/${whatsapp.replaceAll(RegExp(r'[^0-9]'), '')}'))),
+              _CompanyLine(icon: Icons.mail_outline_rounded, label: tr(locale, 'emailLabel'), value: email, onTap: email.isEmpty ? null : () => launchUrl(Uri(scheme: 'mailto', path: email))),
+              _CompanyLine(icon: Icons.location_on_outlined, label: tr(locale, 'addressLabel'), value: address, onTap: address.isEmpty ? null : () => launchUrl(Uri.https('www.google.com', '/maps/search/', {'api': '1', 'query': address}))),
             ],
           ),
         ),
         const SizedBox(height: 16),
         _ContactForm(locale: locale, repository: repository),
         const SizedBox(height: 20),
-        Center(child: Text(tr(locale, 'allRights'), style: const TextStyle(color: _muted, fontSize: 12))),
+        Center(child: Text(tr(locale, 'allRights'), style: TextStyle(color: _muted, fontSize: 12))),
       ],
     );
   }
@@ -634,7 +731,7 @@ class _QuoteFormState extends State<_QuoteForm> {
                 style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 15)),
               ),
               const SizedBox(height: 7),
-              Text(t('formPrivacy'), style: const TextStyle(color: _muted, fontSize: 11, height: 1.5)),
+              Text(t('formPrivacy'), style: TextStyle(color: _muted, fontSize: 11, height: 1.5)),
             ],
           ),
         ),
@@ -836,12 +933,12 @@ class _HeroCard extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
               decoration: BoxDecoration(color: _accent.withValues(alpha: .12), borderRadius: BorderRadius.circular(30)),
-              child: Text(eyebrow, style: const TextStyle(color: _accent, fontWeight: FontWeight.w700, fontSize: 12)),
+              child: Text(eyebrow, style: TextStyle(color: _accent, fontWeight: FontWeight.w700, fontSize: 12)),
             ),
             const SizedBox(height: 20),
             Text(title, style: const TextStyle(fontSize: 27, height: 1.38, fontWeight: FontWeight.w900, letterSpacing: -.5)),
             const SizedBox(height: 13),
-            Text(body, style: const TextStyle(color: _muted, height: 1.8, fontSize: 14)),
+            Text(body, style: TextStyle(color: _muted, height: 1.8, fontSize: 14)),
             const SizedBox(height: 22),
             Wrap(
               spacing: 9,
@@ -868,7 +965,7 @@ class _MetricCard extends StatelessWidget {
           children: [
             Container(width: 38, height: 38, decoration: BoxDecoration(color: _accent.withValues(alpha: .12), borderRadius: BorderRadius.circular(12)), child: Icon(icon, color: _accent, size: 20)),
             const SizedBox(width: 11),
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(value, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w900)), Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: _muted, fontSize: 11))])),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(value, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w900)), Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: _muted, fontSize: 11))])),
           ],
         ),
       );
@@ -886,12 +983,12 @@ class _ServiceTile extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(width: 43, height: 43, decoration: BoxDecoration(color: _accent.withValues(alpha: .12), borderRadius: BorderRadius.circular(14)), child: const Icon(Icons.memory_rounded, color: _accent)),
+            Container(width: 43, height: 43, decoration: BoxDecoration(color: _accent.withValues(alpha: .12), borderRadius: BorderRadius.circular(14)), child: Icon(Icons.memory_rounded, color: _accent)),
             const SizedBox(width: 13),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(item.title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
               const SizedBox(height: 5),
-              Text(item.description, style: const TextStyle(color: _muted, height: 1.6, fontSize: 12)),
+              Text(item.description, style: TextStyle(color: _muted, height: 1.6, fontSize: 12)),
               const SizedBox(height: 9),
               Align(alignment: AlignmentDirectional.centerStart, child: TextButton.icon(onPressed: onRequest, icon: const Icon(Icons.arrow_forward_rounded, size: 16), label: Text(tr(locale, 'requestThisService')))),
             ])),
@@ -913,25 +1010,50 @@ class _ProjectTile extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if ((item.extra['cover_url'] ?? '').toString().startsWith('http'))
+            ClipRRect(
+              borderRadius: BorderRadius.circular(15),
+              child: Image.network(
+                item.extra['cover_url'].toString(),
+                width: double.infinity,
+                height: 164,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+              ),
+            ),
+          if ((item.extra['cover_url'] ?? '').toString().startsWith('http'))
+            const SizedBox(height: 12),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(width: 42, height: 42, decoration: BoxDecoration(color: _accentWarm.withValues(alpha: .12), borderRadius: BorderRadius.circular(13)), child: const Icon(Icons.layers_rounded, color: _accentWarm)),
+              Container(width: 42, height: 42, decoration: BoxDecoration(color: _accentWarm.withValues(alpha: .12), borderRadius: BorderRadius.circular(13)), child: Icon(Icons.layers_rounded, color: _accentWarm)),
               const SizedBox(width: 12),
               Expanded(child: Text(item.title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15))),
               if (isDemo) _Tag(label: tr(locale, 'demo')),
             ],
           ),
           const SizedBox(height: 10),
-          Text(item.description, style: const TextStyle(color: _muted, height: 1.65, fontSize: 13)),
+          Text(item.description, style: TextStyle(color: _muted, height: 1.65, fontSize: 13)),
           if (expanded && item.secondary.isNotEmpty) ...[
             const SizedBox(height: 10),
-            Text(item.secondary, style: const TextStyle(color: _text, height: 1.65, fontSize: 12)),
+            Text(item.secondary, style: TextStyle(color: _text, height: 1.65, fontSize: 12)),
           ],
         ],
       ),
     );
   }
+}
+
+String _articleBody(ContentItem item) {
+  final raw = item.extra['article_translations'];
+  Map<String, dynamic>? translation;
+  if (raw is List && raw.isNotEmpty && raw.first is Map) {
+    translation = Map<String, dynamic>.from(raw.first as Map);
+  } else if (raw is Map) {
+    translation = Map<String, dynamic>.from(raw);
+  }
+  final body = (translation?['body'] ?? item.description).toString();
+  return body.replaceAll(RegExp(r'<[^>]*>'), '').trim();
 }
 
 class _ExpandableContentTile extends StatelessWidget {
@@ -947,7 +1069,9 @@ class _ExpandableContentTile extends StatelessWidget {
           childrenPadding: const EdgeInsets.fromLTRB(15, 0, 15, 16),
           title: Text(item.title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
           leading: Icon(isFaq ? Icons.help_outline_rounded : Icons.article_outlined, color: _accent),
-          children: [Text(item.description, style: const TextStyle(color: _muted, height: 1.7))],
+          children: [
+            Text(isFaq ? item.description : _articleBody(item), style: TextStyle(color: _muted, height: 1.75)),
+          ],
         ),
       );
 }
@@ -962,7 +1086,7 @@ class _PageIntro extends StatelessWidget {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(title, style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w900)),
           const SizedBox(height: 7),
-          Text(subtitle, style: const TextStyle(color: _muted, height: 1.7)),
+          Text(subtitle, style: TextStyle(color: _muted, height: 1.7)),
         ]),
       );
 }
@@ -1001,22 +1125,31 @@ class _GlassPanel extends StatelessWidget {
 }
 
 class _CompanyLine extends StatelessWidget {
-  const _CompanyLine({required this.icon, required this.label, required this.value});
+  const _CompanyLine({required this.icon, required this.label, required this.value, this.onTap});
   final IconData icon;
   final String label, value;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     if (value.trim().isEmpty) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(bottom: 13),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 3),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
           Icon(icon, size: 19, color: _accent),
           const SizedBox(width: 11),
-          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(label, style: const TextStyle(color: _muted, fontSize: 11)), const SizedBox(height: 3), SelectableText(value, style: const TextStyle(fontSize: 13, height: 1.5))])),
-        ],
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(label, style: TextStyle(color: _muted, fontSize: 11)), const SizedBox(height: 3), Text(value, style: TextStyle(fontSize: 13, height: 1.5))])),
+              if (onTap != null) Icon(Icons.open_in_new_rounded, size: 15, color: _muted),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -1030,7 +1163,7 @@ class _Tag extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
         decoration: BoxDecoration(color: _accentWarm.withValues(alpha: .12), borderRadius: BorderRadius.circular(30)),
-        child: Text(label, style: const TextStyle(color: _accentWarm, fontSize: 10, fontWeight: FontWeight.w700)),
+        child: Text(label, style: TextStyle(color: _accentWarm, fontSize: 10, fontWeight: FontWeight.w700)),
       );
 }
 
@@ -1058,7 +1191,7 @@ class _EmptyPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => _GlassPanel(
-        child: Row(children: [const Icon(Icons.inbox_outlined, color: _muted), const SizedBox(width: 10), Expanded(child: Text(text, style: const TextStyle(color: _muted))) ]),
+        child: Row(children: [Icon(Icons.inbox_outlined, color: _muted), const SizedBox(width: 10), Expanded(child: Text(text, style: TextStyle(color: _muted))) ]),
       );
 }
 
@@ -1094,7 +1227,7 @@ void _showSuccess(BuildContext context, String message, String reference, String
   showDialog<void>(
     context: context,
     builder: (context) => AlertDialog(
-      icon: const Icon(Icons.check_circle_outline_rounded, color: _accent, size: 35),
+      icon: Icon(Icons.check_circle_outline_rounded, color: _accent, size: 35),
       title: Text(message),
       content: reference.isEmpty
           ? null
@@ -1102,7 +1235,7 @@ void _showSuccess(BuildContext context, String message, String reference, String
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(t('reference'), style: const TextStyle(color: _muted)),
+                Text(t('reference'), style: TextStyle(color: _muted)),
                 const SizedBox(height: 6),
                 SelectableText(reference, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 18)),
               ],
