@@ -992,6 +992,15 @@ class _ServiceTile extends StatelessWidget {
               Text(item.title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
               const SizedBox(height: 5),
               Text(item.description, style: TextStyle(color: _muted, height: 1.6, fontSize: 12)),
+              if (_translationList(item, 'service_translations', 'features').isNotEmpty) ...[
+                const SizedBox(height: 9),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: _translationList(item, 'service_translations', 'features')
+                      .take(4).map((feature) => _Tag(label: feature)).toList(),
+                ),
+              ],
               const SizedBox(height: 9),
               Align(alignment: AlignmentDirectional.centerStart, child: TextButton.icon(onPressed: onRequest, icon: const Icon(Icons.arrow_forward_rounded, size: 16), label: Text(tr(locale, 'requestThisService')))),
             ])),
@@ -1041,10 +1050,45 @@ class _ProjectTile extends StatelessWidget {
             const SizedBox(height: 10),
             Text(item.secondary, style: TextStyle(color: _text, height: 1.65, fontSize: 12)),
           ],
+          if (expanded && _translationText(item, 'portfolio_project_translations', 'challenge').isNotEmpty) ...[
+            const SizedBox(height: 9),
+            Text('${tr(locale, 'projectChallenge')}: ${_translationText(item, 'portfolio_project_translations', 'challenge')}',
+              style: TextStyle(color: _muted, height: 1.6, fontSize: 12)),
+          ],
+          if (expanded && _translationList(item, 'portfolio_project_translations', 'technologies').isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: _translationList(item, 'portfolio_project_translations', 'technologies')
+                  .take(6).map((technology) => _Tag(label: technology)).toList(),
+            ),
+          ],
         ],
       ),
     );
   }
+}
+
+Map<String, dynamic>? _nestedTranslation(ContentItem item, String relation) {
+  final raw = item.extra[relation];
+  if (raw is List && raw.isNotEmpty && raw.first is Map) {
+    return Map<String, dynamic>.from(raw.first as Map);
+  }
+  if (raw is Map) return Map<String, dynamic>.from(raw);
+  return null;
+}
+
+String _translationText(ContentItem item, String relation, String key) {
+  return (_nestedTranslation(item, relation)?[key] ?? '').toString().trim();
+}
+
+List<String> _translationList(ContentItem item, String relation, String key) {
+  final value = _nestedTranslation(item, relation)?[key];
+  if (value is List) return value.map((item) => item.toString()).where((item) => item.trim().isNotEmpty).toList();
+  if (value is Map) return value.values.map((item) => item.toString()).where((item) => item.trim().isNotEmpty).toList();
+  if (value is String && value.trim().isNotEmpty) return value.split(RegExp(r'[\\n,]')).map((item) => item.trim()).where((item) => item.isNotEmpty).toList();
+  return const [];
 }
 
 String _articleBody(ContentItem item) {
