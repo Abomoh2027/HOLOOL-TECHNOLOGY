@@ -5,6 +5,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'config.dart';
 import 'data.dart';
 import 'strings.dart';
+import 'account_page.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 const _background = Color(0xFF07111F);
 const _surface = Color(0xFF101F32);
@@ -237,6 +239,7 @@ class _HoloolAppState extends State<HoloolApp> {
                     selectedServiceId: _preselectedService,
                   ),
                   _ContactPage(locale: _locale, repository: _repository, content: _content),
+                  AccountPage(locale: _locale),
                 ],
               ),
             ),
@@ -254,6 +257,7 @@ class _HoloolAppState extends State<HoloolApp> {
             NavigationDestination(icon: const Icon(Icons.work_outline_rounded), selectedIcon: const Icon(Icons.work_rounded), label: _t('projects')),
             NavigationDestination(icon: const Icon(Icons.request_quote_outlined), selectedIcon: const Icon(Icons.request_quote_rounded), label: _t('requestQuote')),
             NavigationDestination(icon: const Icon(Icons.mail_outline_rounded), selectedIcon: const Icon(Icons.mail_rounded), label: _t('contact')),
+            NavigationDestination(icon: const Icon(Icons.person_outline_rounded), selectedIcon: const Icon(Icons.person_rounded), label: _t('account')),
           ],
         ),
       ),
@@ -369,26 +373,86 @@ class _HomePage extends StatelessWidget {
   }
 }
 
-class _ServicesPage extends StatelessWidget {
+class _ServicesPage extends StatefulWidget {
   const _ServicesPage({required this.locale, required this.content, required this.onRequest});
   final String locale;
   final AppContent content;
   final void Function({String? serviceId}) onRequest;
 
   @override
+  State<_ServicesPage> createState() => _ServicesPageState();
+}
+
+class _ServicesPageState extends State<_ServicesPage> {
+  final _search = TextEditingController();
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.all(18),
+    final query = _search.text.trim().toLowerCase();
+    final services = widget.content.services.where((item) {
+      if (query.isEmpty) return true;
+      return item.title.toLowerCase().contains(query) ||
+          item.description.toLowerCase().contains(query);
+    }).toList(growable: false);
+
+    return Column(
       children: [
-        _PageIntro(title: tr(locale, 'services'), subtitle: tr(locale, 'heroBody')),
-        const SizedBox(height: 16),
-        if (content.services.isEmpty)
-          _EmptyPanel(text: tr(locale, 'noServices'))
-        else
-          ...content.services.map((item) => Padding(
-                padding: const EdgeInsets.only(bottom: 11),
-                child: _ServiceTile(item: item, locale: locale, onRequest: () => onRequest(serviceId: item.id)),
-              )),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(18, 14, 18, 8),
+          child: TextField(
+            controller: _search,
+            onChanged: (_) => setState(() {}),
+            textInputAction: TextInputAction.search,
+            decoration: InputDecoration(
+              prefixIcon: const Icon(Icons.search_rounded),
+              hintText: tr(widget.locale, 'searchServices'),
+              suffixIcon: _search.text.isEmpty
+                  ? null
+                  : IconButton(
+                      tooltip: tr(widget.locale, 'clear'),
+                      onPressed: () {
+                        _search.clear();
+                        setState(() {});
+                      },
+                      icon: const Icon(Icons.close_rounded),
+                    ),
+            ),
+          ),
+        ),
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(18, 8, 18, 24),
+            children: [
+              _PageIntro(title: tr(widget.locale, 'services'), subtitle: tr(widget.locale, 'heroBody')),
+              const SizedBox(height: 12),
+              if (services.isEmpty)
+                _EmptyPanel(text: query.isEmpty
+                    ? tr(widget.locale, 'noServices')
+                    : tr(widget.locale, 'noSearchResults'))
+              else
+                ...services.map((item) => Padding(
+                      padding: const EdgeInsets.only(bottom: 11),
+                      child: _ServiceTile(
+                        item: item,
+                        locale: widget.locale,
+                        onRequest: () => widget.onRequest(serviceId: item.id),
+                      ),
+                    )),
+              const SizedBox(height: 8),
+              Text(
+                '${services.length} / ${widget.content.services.length}',
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: _muted, fontSize: 11),
+              ),
+            ],
+          ),
+        ),
       ],
     );
   }
@@ -469,6 +533,8 @@ class _ContactPage extends StatelessWidget {
       children: [
         _PageIntro(title: tr(locale, 'contactTitle'), subtitle: tr(locale, 'contactIntro')),
         const SizedBox(height: 16),
+        _ContactQuickActions(phone: phone, whatsapp: whatsapp, email: email, address: address, locale: locale),
+        const SizedBox(height: 12),
         _GlassPanel(
           child: Column(
             children: [
@@ -880,6 +946,75 @@ class _ServiceTile extends StatelessWidget {
   final String locale;
   final VoidCallback onRequest;
 
+  Map<String, dynamic> get _translation {
+    final raw = item.extra['service_translations'];
+    final first = raw is List && raw.isNotEmpty ? raw.first : raw;
+    return first is Map ? Map<String, dynamic>.from(first) : const {};
+  }
+
+  List<String> _strings(dynamic value) {
+    if (value is List) {
+      return value.map((entry) {
+        if (entry is String) return entry;
+        if (entry is Map) return '${entry['name'] ?? entry['title'] ?? entry['label'] ?? ''}';
+        return '';
+      }).where((entry) => entry.trim().isNotEmpty).toList();
+    }
+    return const [];
+  }
+
+  void _showDetails(BuildContext context) {
+    final features = _strings(_translation['features']);
+    final applications = _strings(_translation['applications']);
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: _surface,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(item.title, style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 10),
+              Text(item.description, style: const TextStyle(color: _muted, height: 1.7)),
+              if (item.secondary.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Text(item.secondary, style: const TextStyle(height: 1.7)),
+              ],
+              if (features.isNotEmpty) ...[
+                const SizedBox(height: 18),
+                Text(tr(locale, 'features'), style: const TextStyle(fontWeight: FontWeight.w800)),
+                const SizedBox(height: 8),
+                ...features.map((value) => _DetailBullet(value: value)),
+              ],
+              if (applications.isNotEmpty) ...[
+                const SizedBox(height: 18),
+                Text(tr(locale, 'applications'), style: const TextStyle(fontWeight: FontWeight.w800)),
+                const SizedBox(height: 8),
+                ...applications.map((value) => _DetailBullet(value: value)),
+              ],
+              const SizedBox(height: 18),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: () {
+                    Navigator.pop(context);
+                    onRequest();
+                  },
+                  icon: const Icon(Icons.request_quote_outlined),
+                  label: Text(tr(locale, 'requestThisService')),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) => _GlassPanel(
         padding: const EdgeInsets.all(15),
@@ -892,9 +1027,38 @@ class _ServiceTile extends StatelessWidget {
               Text(item.title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
               const SizedBox(height: 5),
               Text(item.description, style: const TextStyle(color: _muted, height: 1.6, fontSize: 12)),
-              const SizedBox(height: 9),
-              Align(alignment: AlignmentDirectional.centerStart, child: TextButton.icon(onPressed: onRequest, icon: const Icon(Icons.arrow_forward_rounded, size: 16), label: Text(tr(locale, 'requestThisService')))),
+              const SizedBox(height: 7),
+              Wrap(spacing: 2, children: [
+                TextButton.icon(
+                  onPressed: () => _showDetails(context),
+                  icon: const Icon(Icons.info_outline_rounded, size: 16),
+                  label: Text(tr(locale, 'details')),
+                ),
+                TextButton.icon(
+                  onPressed: onRequest,
+                  icon: const Icon(Icons.arrow_forward_rounded, size: 16),
+                  label: Text(tr(locale, 'requestThisService')),
+                ),
+              ]),
             ])),
+          ],
+        ),
+      );
+}
+
+class _DetailBullet extends StatelessWidget {
+  const _DetailBullet({required this.value});
+  final String value;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 7),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Icon(Icons.check_circle_outline_rounded, color: _accent, size: 17),
+            const SizedBox(width: 9),
+            Expanded(child: Text(value, style: const TextStyle(color: _muted, height: 1.5))),
           ],
         ),
       );
@@ -906,28 +1070,86 @@ class _ProjectTile extends StatelessWidget {
   final String locale;
   final bool expanded;
 
+  Map<String, dynamic> get _translation {
+    final raw = item.extra['portfolio_project_translations'];
+    final first = raw is List && raw.isNotEmpty ? raw.first : raw;
+    return first is Map ? Map<String, dynamic>.from(first) : const {};
+  }
+
+  List<String> get _technologies {
+    final raw = _translation['technologies'];
+    if (raw is! List) return const [];
+    return raw.map((value) => value is String ? value : '${value is Map ? value['name'] ?? '' : ''}')
+        .where((value) => value.trim().isNotEmpty).toList();
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDemo = item.extra['is_demo'] == true;
+    final cover = item.extra['cover_url']?.toString() ?? '';
+    final challenge = _translation['challenge']?.toString() ?? '';
+    final city = item.extra['city']?.toString() ?? '';
     return _GlassPanel(
+      padding: EdgeInsets.zero,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(width: 42, height: 42, decoration: BoxDecoration(color: _accentWarm.withValues(alpha: .12), borderRadius: BorderRadius.circular(13)), child: const Icon(Icons.layers_rounded, color: _accentWarm)),
-              const SizedBox(width: 12),
-              Expanded(child: Text(item.title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15))),
-              if (isDemo) _Tag(label: tr(locale, 'demo')),
-            ],
+          if (cover.startsWith('https://') || cover.startsWith('http://'))
+            ClipRRect(
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(21)),
+              child: AspectRatio(
+                aspectRatio: 16 / 9,
+                child: Image.network(
+                  cover,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) => Container(
+                    color: _surfaceAlt,
+                    child: const Icon(Icons.image_not_supported_outlined, color: _muted, size: 34),
+                  ),
+                ),
+              ),
+            ),
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(width: 42, height: 42, decoration: BoxDecoration(color: _accentWarm.withValues(alpha: .12), borderRadius: BorderRadius.circular(13)), child: const Icon(Icons.layers_rounded, color: _accentWarm)),
+                    const SizedBox(width: 12),
+                    Expanded(child: Text(item.title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15))),
+                    if (isDemo) _Tag(label: tr(locale, 'demo')),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Text(item.description, style: const TextStyle(color: _muted, height: 1.65, fontSize: 13)),
+                if (city.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Row(children: [const Icon(Icons.location_on_outlined, size: 15, color: _accent), const SizedBox(width: 5), Text(city, style: const TextStyle(color: _muted, fontSize: 12))]),
+                ],
+                if (expanded && challenge.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  Text(tr(locale, 'challenge'), style: const TextStyle(fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 4),
+                  Text(challenge, style: const TextStyle(color: _muted, height: 1.6, fontSize: 12)),
+                ],
+                if (expanded && item.secondary.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  Text(tr(locale, 'solution'), style: const TextStyle(fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 4),
+                  Text(item.secondary, style: const TextStyle(color: _text, height: 1.65, fontSize: 12)),
+                ],
+                if (expanded && _technologies.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  Text(tr(locale, 'technologies'), style: const TextStyle(fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 7),
+                  Wrap(spacing: 6, runSpacing: 6, children: _technologies.map((value) => _Tag(label: value)).toList()),
+                ],
+              ],
+            ),
           ),
-          const SizedBox(height: 10),
-          Text(item.description, style: const TextStyle(color: _muted, height: 1.65, fontSize: 13)),
-          if (expanded && item.secondary.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            Text(item.secondary, style: const TextStyle(color: _text, height: 1.65, fontSize: 12)),
-          ],
         ],
       ),
     );
@@ -940,16 +1162,41 @@ class _ExpandableContentTile extends StatelessWidget {
   final bool isFaq;
 
   @override
-  Widget build(BuildContext context) => Card(
-        margin: const EdgeInsets.only(bottom: 8),
-        child: ExpansionTile(
-          tilePadding: const EdgeInsets.symmetric(horizontal: 15, vertical: 3),
-          childrenPadding: const EdgeInsets.fromLTRB(15, 0, 15, 16),
-          title: Text(item.title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
-          leading: Icon(isFaq ? Icons.help_outline_rounded : Icons.article_outlined, color: _accent),
-          children: [Text(item.description, style: const TextStyle(color: _muted, height: 1.7))],
-        ),
-      );
+  Widget build(BuildContext context) {
+    final raw = item.extra['article_translations'];
+    final first = raw is List && raw.isNotEmpty ? raw.first : raw;
+    final translation = first is Map ? Map<String, dynamic>.from(first) : const <String, dynamic>{};
+    final articleBody = isFaq ? '' : _richText(translation['body']);
+    final keywords = translation['keywords'] is List
+        ? (translation['keywords'] as List).map((value) => value.toString()).where((value) => value.trim().isNotEmpty).toList()
+        : <String>[];
+    return Card(
+      margin: const EdgeInsets.only(bottom: 8),
+      child: ExpansionTile(
+        tilePadding: const EdgeInsets.symmetric(horizontal: 15, vertical: 3),
+        childrenPadding: const EdgeInsets.fromLTRB(15, 0, 15, 16),
+        title: Text(item.title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+        leading: Icon(isFaq ? Icons.help_outline_rounded : Icons.article_outlined, color: _accent),
+        children: [
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: Text(item.description, style: const TextStyle(color: _muted, height: 1.7)),
+          ),
+          if (articleBody.trim().isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: SelectableText(articleBody, style: const TextStyle(height: 1.8)),
+            ),
+          ],
+          if (keywords.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Wrap(spacing: 6, runSpacing: 6, children: keywords.map((value) => _Tag(label: value)).toList()),
+          ],
+        ],
+      ),
+    );
+  }
 }
 
 class _PageIntro extends StatelessWidget {
@@ -998,6 +1245,64 @@ class _GlassPanel extends StatelessWidget {
         ),
         child: child,
       );
+}
+
+class _ContactQuickActions extends StatelessWidget {
+  const _ContactQuickActions({
+    required this.phone,
+    required this.whatsapp,
+    required this.email,
+    required this.address,
+    required this.locale,
+  });
+
+  final String phone, whatsapp, email, address, locale;
+
+  Future<void> _open(BuildContext context, Uri uri) async {
+    try {
+      final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (!launched && context.mounted) _showError(context, tr(locale, 'linkUnavailable'));
+    } catch (_) {
+      if (context.mounted) _showError(context, tr(locale, 'linkUnavailable'));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cleanPhone = phone.split(RegExp(r'[·,;]')).first.trim();
+    final phoneDigits = cleanPhone.replaceAll(RegExp(r'[^+0-9]'), '');
+    final whatsappDigits = whatsapp.replaceAll(RegExp(r'[^0-9]'), '');
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        if (phoneDigits.isNotEmpty)
+          OutlinedButton.icon(
+            onPressed: () => _open(context, Uri(scheme: 'tel', path: phoneDigits)),
+            icon: const Icon(Icons.call_outlined, size: 18),
+            label: Text(tr(locale, 'callNow')),
+          ),
+        if (whatsappDigits.isNotEmpty)
+          OutlinedButton.icon(
+            onPressed: () => _open(context, Uri.parse('https://wa.me/$whatsappDigits')),
+            icon: const Icon(Icons.chat_outlined, size: 18),
+            label: const Text('WhatsApp'),
+          ),
+        if (email.trim().isNotEmpty)
+          OutlinedButton.icon(
+            onPressed: () => _open(context, Uri(scheme: 'mailto', path: email.trim())),
+            icon: const Icon(Icons.mail_outline, size: 18),
+            label: Text(tr(locale, 'emailUs')),
+          ),
+        if (address.trim().isNotEmpty)
+          OutlinedButton.icon(
+            onPressed: () => _open(context, Uri.https('www.google.com', '/maps/search/', {'api': '1', 'query': address})),
+            icon: const Icon(Icons.map_outlined, size: 18),
+            label: Text(tr(locale, 'openMaps')),
+          ),
+      ],
+    );
+  }
 }
 
 class _CompanyLine extends StatelessWidget {
@@ -1069,6 +1374,26 @@ class _LoadingPanel extends StatelessWidget {
   Widget build(BuildContext context) => const _GlassPanel(
         child: Padding(padding: EdgeInsets.all(14), child: Row(children: [SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)), SizedBox(width: 12), Text('…', style: TextStyle(color: _muted))])),
       );
+}
+
+String _richText(dynamic value) {
+  if (value == null) return '';
+  if (value is String || value is num) return value.toString();
+  if (value is List) {
+    return value.map(_richText).where((part) => part.trim().isNotEmpty).join('\n\n');
+  }
+  if (value is Map) {
+    final map = Map<String, dynamic>.from(value);
+    final pieces = <String>[];
+    for (final key in const ['text', 'content', 'children', 'blocks', 'paragraphs', 'value']) {
+      if (map.containsKey(key)) {
+        final part = _richText(map[key]);
+        if (part.trim().isNotEmpty) pieces.add(part);
+      }
+    }
+    return pieces.join('\n');
+  }
+  return '';
 }
 
 String _companyText(Map<String, dynamic> company, String key, String fallback) {
