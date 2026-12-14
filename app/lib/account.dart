@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'config.dart';
 import 'strings.dart';
 
 class AccountPage extends StatelessWidget {
@@ -9,7 +10,15 @@ class AccountPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final client = Supabase.instance.client;
+    if (!AppConfig.isConfigured) {
+      return Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(tr(locale, 'setupBody'))));
+    }
+    SupabaseClient client;
+    try {
+      client = Supabase.instance.client;
+    } catch (_) {
+      return Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(tr(locale, 'accountBackendUnavailable'))));
+    }
     return StreamBuilder<AuthState>(
       stream: client.auth.onAuthStateChange,
       builder: (context, snapshot) {
@@ -37,7 +46,6 @@ class _SignInViewState extends State<_SignInView> {
   bool _obscure = true;
   String? _error;
 
-  bool get _ar => widget.locale == 'ar';
   String t(String key) => tr(widget.locale, key);
 
   @override
