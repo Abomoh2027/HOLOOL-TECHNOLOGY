@@ -1108,7 +1108,7 @@ class _ProjectTile extends StatelessWidget {
                 child: Image.network(
                   cover,
                   fit: BoxFit.cover,
-                  errorBuilder: (_, __, ___) => Container(
+                  errorBuilder: (_, _, _) => Container(
                     color: _surfaceAlt,
                     child: const Icon(Icons.image_not_supported_outlined, color: _muted, size: 34),
                   ),
