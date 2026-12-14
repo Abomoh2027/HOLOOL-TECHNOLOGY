@@ -372,7 +372,7 @@ class _CustomerDashboardState extends State<_CustomerDashboard> {
             Row(children: [Icon(icon, color: colors.primary), const SizedBox(width: 9),
               Expanded(child: Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16))),
               Text('${rows.length}', style: TextStyle(color: colors.onSurfaceVariant, fontWeight: FontWeight.w700)),
-              if (action != null) action,
+              ?action,
             ]),
             const SizedBox(height: 10),
             if (rows.isEmpty)
@@ -769,17 +769,17 @@ class _CustomerDashboardState extends State<_CustomerDashboard> {
                   if (canRespond)
                     Wrap(spacing: 4, runSpacing: 4, children: [
                       TextButton.icon(
-                        onPressed: () => _respondToQuote(row, current!, 'accepted'),
+                        onPressed: () => _respondToQuote(Map<String, dynamic>.from(row), current!, 'accepted'),
                         icon: const Icon(Icons.check_circle_outline_rounded, size: 16),
                         label: Text(t('accountAcceptQuote')),
                       ),
                       TextButton.icon(
-                        onPressed: () => _respondToQuote(row, current!, 'revision_requested'),
+                        onPressed: () => _respondToQuote(Map<String, dynamic>.from(row), current!, 'revision_requested'),
                         icon: const Icon(Icons.edit_note_rounded, size: 16),
                         label: Text(t('accountRequestRevision')),
                       ),
                       TextButton.icon(
-                        onPressed: () => _respondToQuote(row, current!, 'rejected'),
+                        onPressed: () => _respondToQuote(Map<String, dynamic>.from(row), current!, 'rejected'),
                         icon: const Icon(Icons.cancel_outlined, size: 16),
                         label: Text(t('accountRejectQuote')),
                       ),
@@ -808,7 +808,7 @@ class _CustomerDashboardState extends State<_CustomerDashboard> {
                   Align(
                     alignment: AlignmentDirectional.centerEnd,
                     child: TextButton.icon(
-                      onPressed: () => _replyToTicket(row),
+                      onPressed: () => _replyToTicket(Map<String, dynamic>.from(row)),
                       icon: const Icon(Icons.reply_rounded, size: 16),
                       label: Text(t('accountReplyToTicket')),
                     ),
@@ -842,7 +842,7 @@ class _CustomerDashboardState extends State<_CustomerDashboard> {
                   subtitle: Text('${row['created_at'] ?? ''} · ${((int.tryParse(row['byte_size']?.toString() ?? '') ?? 0) / 1024).toStringAsFixed(0)} KB'),
                   trailing: IconButton(
                     tooltip: t('accountDownload'),
-                    onPressed: () => _openDocument(row),
+                    onPressed: () => _openDocument(Map<String, dynamic>.from(row)),
                     icon: const Icon(Icons.download_outlined),
                   ),
                 )),
