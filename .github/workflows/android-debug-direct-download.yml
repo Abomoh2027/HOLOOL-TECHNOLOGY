@@ -1,0 +1,47 @@
+name: Publish existing Android APK for direct download
+
+on:
+  push:
+    branches:
+      - feat/android-client-app
+    paths:
+      - '.github/workflows/android-debug-direct-download.yml'
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish-existing-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download the already-tested APK artifact
+        uses: dawidd6/action-download-artifact@v6
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          run_id: 49168487607
+          name: holool-android-debug-apk
+          path: downloaded-apk
+
+      - name: Verify APK file
+        run: |
+          test -s downloaded-apk/app-debug.apk
+          file downloaded-apk/app-debug.apk
+          sha256sum downloaded-apk/app-debug.apk
+
+      - name: Publish direct download release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: android-debug-direct-v1.0.0
+          name: "Holool Android 1.0.0 — Debug Direct Download"
+          body: |
+            Direct-install Android APK previously built and passed Flutter analysis/tests.
+            
+            This is a debug/test APK, not a Google Play production release.
+          prerelease: true
+          make_latest: false
+          overwrite_files: true
+          fail_on_unmatched_files: true
+          files: downloaded-apk/app-debug.apk
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
