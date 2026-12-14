@@ -10,6 +10,7 @@
     "prepare": "node scripts/prepare-assets.mjs",
     "prebuild:android": "expo prebuild --platform android --non-interactive",
     "build:android:debug": "npm run prepare && npm run prebuild:android && cd android && ./gradlew assembleDebug",
+    "build:android:release": "npm run prepare && npm run prebuild:android && cd android && ./gradlew assembleRelease",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

@@ -40,12 +40,14 @@ npm start
 ## إنشاء APK تجريبي
 
 \`\`\`bash
-npm run build:android:debug
+npm run build:android:release
 \`\`\`
 
 سيظهر الملف في:
 
-\`android/app/build/outputs/apk/debug/app-debug.apk\`
+\`android/app/build/outputs/apk/release/app-release.apk\`
+
+هذه نسخة release تعمل وحدها دون خادم التطوير، لكنها موقّعة بمفتاح debug الافتراضي، فهي للتجربة فقط ولا تصلح للنشر على Google Play.
 
 يمكن أيضاً تنزيل APK من GitHub Actions artifact بعد نجاح سير عمل Android Preview.
 

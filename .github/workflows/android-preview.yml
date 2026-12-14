@@ -78,14 +78,19 @@ jobs:
         working-directory: mobile
         run: npm run typecheck
 
-      - name: Generate Android debug APK
+      - name: Generate standalone Android release APK
         working-directory: mobile
-        run: npm run build:android:debug
+        run: npm run build:android:release
 
-      - name: Upload installable debug APK
+      - name: Verify the JavaScript bundle is embedded in the APK
+        working-directory: mobile
+        run: |
+          unzip -l android/app/build/outputs/apk/release/app-release.apk | grep -F "assets/index.android.bundle"
+
+      - name: Upload installable preview APK
         uses: actions/upload-artifact@v4
         with:
-          name: holool-technology-android-debug
-          path: mobile/android/app/build/outputs/apk/debug/app-debug.apk
+          name: holool-technology-android-preview
+          path: mobile/android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 30
