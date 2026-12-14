@@ -355,10 +355,12 @@ class _AccountPageState extends State<AccountPage> {
         'in_app_enabled': enabled,
         'updated_at': DateTime.now().toUtc().toIso8601String(),
       });
-      if (mounted) setState(() {
-        _inAppNotificationsEnabled = enabled;
-        _notice = t('notificationPreferencesSaved');
-      });
+      if (mounted) {
+        setState(() {
+          _inAppNotificationsEnabled = enabled;
+          _notice = t('notificationPreferencesSaved');
+        });
+      }
     } catch (_) {
       if (mounted) setState(() => _error = t('notificationPreferencesFailed'));
     } finally {
