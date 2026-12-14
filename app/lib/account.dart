@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'config.dart';
@@ -81,9 +81,11 @@ class _SignInViewState extends State<_SignInView> {
     setState(() { _busy = true; _error = null; });
     try {
       await Supabase.instance.client.auth.resetPasswordForEmail(email);
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(t('accountResetSent'))),
-      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(t('accountResetSent'))),
+        );
+      }
     } on AuthException catch (error) {
       if (mounted) setState(() => _error = error.message);
     } catch (_) {
@@ -275,9 +277,11 @@ class _CustomerDashboardState extends State<_CustomerDashboard> {
       }, onConflict: 'user_id');
       await _refresh();
     } catch (_) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(t('accountPreferenceError'))),
-      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(t('accountPreferenceError'))),
+        );
+      }
     }
   }
 
