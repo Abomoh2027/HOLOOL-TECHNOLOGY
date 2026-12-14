@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'account.dart';
 import 'config.dart';
 import 'data.dart';
+import 'store.dart';
 import 'strings.dart';
 
 Color _background = const Color(0xFF07111F);
@@ -371,6 +372,30 @@ class _HomePage extends StatelessWidget {
             secondaryLabel: t('exploreServices'),
             onPrimary: () => onOpenRequest(),
             onSecondary: () => onOpenTab(1),
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(
+                child: FilledButton.tonalIcon(
+                  onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                    builder: (_) => StorePage(locale: locale, onRequestQuote: onOpenRequest),
+                  )),
+                  icon: const Icon(Icons.storefront_rounded),
+                  label: Text(t('storeTitle')),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: FilledButton.tonalIcon(
+                  onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                    builder: (_) => AssistantPage(locale: locale),
+                  )),
+                  icon: const Icon(Icons.auto_awesome_rounded),
+                  label: Text(t('assistantTitle')),
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 25),
           Row(
