@@ -27,6 +27,7 @@ class _AccountPageState extends State<AccountPage> {
   final _ticketBody = TextEditingController();
 
   StreamSubscription<AuthState>? _authSubscription;
+  dynamic _notificationChannel;
   bool _register = false;
   bool _busy = false;
   bool _loading = false;
@@ -53,12 +54,17 @@ class _AccountPageState extends State<AccountPage> {
         if (!mounted) return;
         setState(() { _notice = null; _error = null; });
         if (state.session == null) {
+          _stopNotificationRealtime();
           _clearData();
         } else {
           _loadData();
+          _startNotificationRealtime();
         }
       });
-      if (_user != null) _loadData();
+      if (_user != null) {
+        _loadData();
+        _startNotificationRealtime();
+      }
     } catch (_) {}
   }
 
@@ -71,6 +77,7 @@ class _AccountPageState extends State<AccountPage> {
   @override
   void dispose() {
     _authSubscription?.cancel();
+    _stopNotificationRealtime();
     _email.dispose();
     _password.dispose();
     _name.dispose();
@@ -78,6 +85,42 @@ class _AccountPageState extends State<AccountPage> {
     _ticketSubject.dispose();
     _ticketBody.dispose();
     super.dispose();
+  }
+
+  void _stopNotificationRealtime() {
+    final channel = _notificationChannel;
+    _notificationChannel = null;
+    try {
+      channel?.unsubscribe();
+    } catch (error) {
+      debugPrint('Could not stop notification subscription: $error');
+    }
+  }
+
+  void _startNotificationRealtime() {
+    final user = _user;
+    if (user == null || !_isConfigured) return;
+    _stopNotificationRealtime();
+    try {
+      _notificationChannel = _db
+          .channel('customer-notifications-${user.id}')
+          .onPostgresChanges(
+            event: PostgresChangeEvent.insert,
+            schema: 'public',
+            table: 'notifications',
+            callback: (payload) {
+              final record = payload.newRecord;
+              if (record['user_id']?.toString() == user.id &&
+                  record['channel']?.toString() == 'in_app' &&
+                  mounted) {
+                _loadData();
+              }
+            },
+          )
+          .subscribe();
+    } catch (error) {
+      debugPrint('Notification realtime subscription failed: $error');
+    }
   }
 
   Future<List<Map<String, dynamic>>> _rows(Future<dynamic> Function() query) async {
