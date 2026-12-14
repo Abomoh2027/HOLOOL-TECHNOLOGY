@@ -385,6 +385,7 @@ class _ServicesPage extends StatefulWidget {
 
 class _ServicesPageState extends State<_ServicesPage> {
   final _search = TextEditingController();
+  String? _selectedCategoryId;
 
   @override
   void dispose() {
@@ -392,10 +393,45 @@ class _ServicesPageState extends State<_ServicesPage> {
     super.dispose();
   }
 
+  Map<String, String> _categoryLabels() {
+    final categories = <String, String>{};
+    for (final item in widget.content.services) {
+      final categoryId = item.extra['category_id']?.toString() ?? '';
+      if (categoryId.isEmpty || categories.containsKey(categoryId)) continue;
+      final rawCategory = item.extra['service_categories'];
+      final category = rawCategory is Map
+          ? Map<String, dynamic>.from(rawCategory)
+          : rawCategory is List && rawCategory.isNotEmpty && rawCategory.first is Map
+              ? Map<String, dynamic>.from(rawCategory.first as Map)
+              : <String, dynamic>{};
+      final rawTranslations = category['service_category_translations'];
+      final translations = rawTranslations is List
+          ? rawTranslations.whereType<Map>().toList()
+          : rawTranslations is Map
+              ? [rawTranslations]
+              : const [];
+      var label = (category['slug'] ?? '').toString();
+      for (final row in translations) {
+        if (row['locale']?.toString() == widget.locale &&
+            row['name']?.toString().trim().isNotEmpty == true) {
+          label = row['name'].toString();
+          break;
+        }
+      }
+      if (label.isNotEmpty) categories[categoryId] = label;
+    }
+    return categories;
+  }
+
   @override
   Widget build(BuildContext context) {
     final query = _search.text.trim().toLowerCase();
+    final categories = _categoryLabels();
     final services = widget.content.services.where((item) {
+      final categoryId = item.extra['category_id']?.toString();
+      final matchesCategory = _selectedCategoryId == null ||
+          categoryId == _selectedCategoryId;
+      if (!matchesCategory) return false;
       if (query.isEmpty) return true;
       return item.title.toLowerCase().contains(query) ||
           item.description.toLowerCase().contains(query);
@@ -430,9 +466,30 @@ class _ServicesPageState extends State<_ServicesPage> {
             padding: const EdgeInsets.fromLTRB(18, 8, 18, 24),
             children: [
               _PageIntro(title: tr(widget.locale, 'services'), subtitle: tr(widget.locale, 'heroBody')),
+              if (categories.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 7,
+                  runSpacing: 7,
+                  children: [
+                    ChoiceChip(
+                      label: Text(tr(widget.locale, 'allCategories')),
+                      selected: _selectedCategoryId == null,
+                      onSelected: (_) => setState(() => _selectedCategoryId = null),
+                    ),
+                    ...categories.entries.map((entry) => ChoiceChip(
+                      label: Text(entry.value),
+                      selected: _selectedCategoryId == entry.key,
+                      onSelected: (_) => setState(() {
+                        _selectedCategoryId = _selectedCategoryId == entry.key ? null : entry.key;
+                      }),
+                    )),
+                  ],
+                ),
+              ],
               const SizedBox(height: 12),
               if (services.isEmpty)
-                _EmptyPanel(text: query.isEmpty
+                _EmptyPanel(text: query.isEmpty && _selectedCategoryId == null
                     ? tr(widget.locale, 'noServices')
                     : tr(widget.locale, 'noSearchResults'))
               else
