@@ -200,6 +200,7 @@ class _CustomerDashboard extends StatefulWidget {
 class _CustomerDashboardState extends State<_CustomerDashboard> {
   late Future<Map<String, dynamic>> _data = _load();
   dynamic _notificationChannel;
+  bool _busy = false;
 
   @override
   void initState() {
