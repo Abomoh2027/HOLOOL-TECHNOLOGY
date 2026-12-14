@@ -6,6 +6,11 @@ void main() {
     expect(tr('ar', 'brand'), 'حُلول للتقنية');
     expect(tr('en', 'brand'), 'Holool Technology');
     expect(tr('en', 'requestQuote'), 'Request a quote');
+    expect(tr('ar', 'account'), 'حسابي');
+    expect(tr('en', 'account'), 'Account');
+    expect(tr('ar', 'darkTheme'), 'الوضع الداكن');
+    expect(tr('en', 'violetPalette'), 'Violet');
+    expect(tr('ar', 'searchServices'), 'ابحث عن خدمة...');
   });
 
   test('unknown locale falls back to Arabic', () {
