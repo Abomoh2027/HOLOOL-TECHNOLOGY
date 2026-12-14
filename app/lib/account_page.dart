@@ -31,6 +31,7 @@ class _AccountPageState extends State<AccountPage> {
   bool _register = false;
   bool _busy = false;
   bool _loading = false;
+  bool _inAppNotificationsEnabled = true;
   String? _notice;
   String? _error;
 
@@ -155,6 +156,15 @@ class _AccountPageState extends State<AccountPage> {
       if (profile != null) {
         _name.text = (profile['display_name'] ?? '').toString();
         _phone.text = (profile['phone'] ?? '').toString();
+      }
+      final notificationPreferences = await _db
+          .from('user_notification_preferences')
+          .select('in_app_enabled')
+          .eq('user_id', user.id)
+          .maybeSingle();
+      if (notificationPreferences != null) {
+        _inAppNotificationsEnabled =
+            notificationPreferences['in_app_enabled'] == true;
       }
       final membershipRows = await _rows(() => _db
           .from('organization_memberships')
@@ -333,6 +343,26 @@ class _AccountPageState extends State<AccountPage> {
     try { await _db.auth.signOut(); _clearData(); }
     catch (_) { if (mounted) setState(() => _error = t('accountGenericError')); }
     finally { if (mounted) setState(() => _busy = false); }
+  }
+
+  Future<void> _setInAppNotifications(bool enabled) async {
+    final user = _user;
+    if (user == null) return;
+    setState(() => _busy = true);
+    try {
+      await _db.from('user_notification_preferences').update({
+        'in_app_enabled': enabled,
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      }).eq('user_id', user.id);
+      if (mounted) setState(() {
+        _inAppNotificationsEnabled = enabled;
+        _notice = t('notificationPreferencesSaved');
+      });
+    } catch (_) {
+      if (mounted) setState(() => _error = t('notificationPreferencesFailed'));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   Future<void> _markRead(String id) async {
@@ -630,6 +660,17 @@ class _AccountPageState extends State<AccountPage> {
               onPressed: () => _markRead(r['id'].toString()), icon: const Icon(Icons.done_rounded)),
           );
         }).toList()),
+        const SizedBox(height: 12),
+        _panel(t('notificationSettings'), Icons.tune_rounded, [
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            value: _inAppNotificationsEnabled,
+            onChanged: _busy ? null : _setInAppNotifications,
+            title: Text(t('inAppNotifications')),
+            subtitle: Text(t('inAppNotificationsDescription'),
+              style: const TextStyle(color: Color(0xFF9FB0C4), fontSize: 11)),
+          ),
+        ]),
         const SizedBox(height: 12),
         _panel(t('myDocuments'), Icons.folder_outlined, _documents.map((file) => ListTile(
           contentPadding: EdgeInsets.zero,
