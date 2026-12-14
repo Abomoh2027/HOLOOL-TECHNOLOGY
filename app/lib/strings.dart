@@ -1,7 +1,7 @@
 const Map<String, Map<String, String>> kStrings = {
   'ar': {
     'brand': 'حُلول للتقنية',
-    'account': 'حسابي', 'accountTitle': 'بوابة العملاء', 'accountSubtitle': 'سجّل الدخول لمتابعة مشاريعك وطلباتك وفواتيرك.',
+    'account': 'حسابي', 'accountBackendUnavailable': 'بوابة العملاء غير متاحة حاليًا. حاول لاحقًا.', 'accountTitle': 'بوابة العملاء', 'accountSubtitle': 'سجّل الدخول لمتابعة مشاريعك وطلباتك وفواتيرك.',
     'accountEmail': 'البريد الإلكتروني', 'accountPassword': 'كلمة المرور', 'accountPasswordRequired': 'أدخل كلمة المرور.',
     'accountInvalidEmail': 'أدخل بريدًا إلكترونيًا صحيحًا.', 'accountSignIn': 'تسجيل الدخول', 'accountSigningIn': 'جارٍ تسجيل الدخول…',
     'accountForgotPassword': 'نسيت كلمة المرور؟', 'accountInviteOnly': 'الدخول متاح للعملاء الذين استلموا دعوة من فريق حُلول.',
@@ -54,7 +54,7 @@ const Map<String, Map<String, String>> kStrings = {
   },
   'en': {
     'brand': 'Holool Technology',
-    'account': 'Account', 'accountTitle': 'Customer portal', 'accountSubtitle': 'Sign in to follow your projects, requests and invoices.',
+    'account': 'Account', 'accountBackendUnavailable': 'The customer portal is temporarily unavailable. Please try again later.', 'accountTitle': 'Customer portal', 'accountSubtitle': 'Sign in to follow your projects, requests and invoices.',
     'accountEmail': 'Email address', 'accountPassword': 'Password', 'accountPasswordRequired': 'Enter your password.',
     'accountInvalidEmail': 'Enter a valid email address.', 'accountSignIn': 'Sign in', 'accountSigningIn': 'Signing in…',
     'accountForgotPassword': 'Forgot password?', 'accountInviteOnly': 'Access is available to customers invited by the Holool team.',
