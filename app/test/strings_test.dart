@@ -10,6 +10,8 @@ void main() {
     expect(tr('en', 'account'), 'Account');
     expect(tr('ar', 'darkTheme'), 'الوضع الداكن');
     expect(tr('en', 'violetPalette'), 'Violet');
+    expect(tr('ar', 'accountProjects'), 'مشاريعي');
+    expect(tr('en', 'accountNotificationSettings'), 'Notification preferences');
     expect(tr('ar', 'searchServices'), 'ابحث عن خدمة...');
   });
 
