@@ -63,7 +63,7 @@ elif 'signingConfig = signingConfigs.getByName("release")' not in text:
     if not match:
         raise SystemExit("Could not configure release signing because buildTypes is missing.")
     start = match.end()
-    text = text[:start] + '\\n        getByName("release") {\\n            signingConfig = signingConfigs.getByName("release")\\n        }\\n' + text[start:]
+    text = text[:start] + '\n        getByName("release") {\n            signingConfig = signingConfigs.getByName("release")\n        }\n' + text[start:]
 
 path.write_text(text, encoding="utf-8")
 PY
