@@ -1,6 +1,9 @@
 const Map<String, Map<String, String>> kStrings = {
   'ar': {
     'brand': 'حُلول للتقنية',
+    'appearance': 'المظهر', 'darkTheme': 'الوضع الداكن', 'lightTheme': 'الوضع الفاتح',
+    'oceanPalette': 'المحيط الأزرق', 'violetPalette': 'البنفسجي', 'emeraldPalette': 'الأخضر',
+    'searchServices': 'ابحث عن خدمة...', 'noSearchResults': 'لا توجد نتائج مطابقة لبحثك.',
     'home': 'الرئيسية', 'services': 'الخدمات', 'projects': 'الأعمال', 'contact': 'تواصل معنا',
     'requestIntro': 'شاركنا تفاصيل احتياجك وسنتواصل معك لمناقشة النطاق والخطوات التالية.',
     'contactIntro': 'للاستفسارات العامة أو المتابعة، أرسل رسالة وسنرد عبر وسيلة التواصل المناسبة.',
@@ -41,6 +44,9 @@ const Map<String, Map<String, String>> kStrings = {
   },
   'en': {
     'brand': 'Holool Technology',
+    'appearance': 'Appearance', 'darkTheme': 'Dark mode', 'lightTheme': 'Light mode',
+    'oceanPalette': 'Ocean blue', 'violetPalette': 'Violet', 'emeraldPalette': 'Emerald',
+    'searchServices': 'Search services...', 'noSearchResults': 'No matching services found.',
     'home': 'Home', 'services': 'Services', 'projects': 'Work', 'contact': 'Contact',
     'requestIntro': 'Share what you need and our team will contact you to discuss the scope and next steps.',
     'contactIntro': 'For general inquiries or follow-up, send us a message and we will reply using your preferred channel.',
