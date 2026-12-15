@@ -461,6 +461,10 @@ export default function OperationsPage() {
       setError("اختر أصلاً تقنياً صالحاً قبل إنشاء فحص المراقبة.");
       return;
     }
+    if (!asset.organization_id) {
+      setError("لا يمكن مراقبة أصل غير مرتبط بمؤسسة. اربط الأصل بمؤسسة عميلة في سجل CMDB أولاً.");
+      return;
+    }
 
     let parsedTarget;
     try {
@@ -1004,10 +1008,10 @@ export default function OperationsPage() {
 
             {showCheckForm && canManage && (
               <section className="admin-panel ops-form-panel">
-                <div className="panel-title"><div><h2>إعداد فحص HTTP جديد</h2><p>يتم فحص الوجهات العامة فقط، مع حظر العناوين الخاصة والتحويلات.</p></div><button className="ops-close" onClick={() => setShowCheckForm(false)}>×</button></div>
-                {assets.length === 0 ? <EmptyState title="لا توجد أصول تقنية" detail="سجّل خادماً أو تطبيقاً في قسم الأصول التقنية أولاً." /> : (
+                <div className="panel-title"><div><h2>إعداد فحص HTTP جديد</h2><p>تُتاح المراقبة للأصول المرتبطة بمؤسسة لضمان حفظ نتائج الفحص ضمن نطاقها الصحيح. تُفحص الوجهات العامة فقط.</p></div><button className="ops-close" onClick={() => setShowCheckForm(false)}>×</button></div>
+                {assets.length === 0 ? <EmptyState title="لا توجد أصول تقنية" detail="سجّل خادماً أو تطبيقاً في قسم الأصول التقنية أولاً." /> : assets.every((asset) => !asset.organization_id) ? <EmptyState title="لا توجد أصول مرتبطة بمؤسسة" detail="اربط أصلاً تقنياً بمؤسسة عميلة من قسم الأصول أولاً، ثم أضف فحص المراقبة." /> : (
                   <form className="ops-form-grid" onSubmit={createCheck}>
-                    <label>الأصل التقني<select required value={checkForm.configuration_item_id} onChange={(event) => setCheckForm({ ...checkForm, configuration_item_id: event.target.value })}><option value="">اختر الأصل</option>{assets.map((asset) => <option key={asset.id} value={asset.id}>{asset.ci_number} — {asset.name}</option>)}</select></label>
+                    <label>الأصل التقني<select required value={checkForm.configuration_item_id} onChange={(event) => setCheckForm({ ...checkForm, configuration_item_id: event.target.value })}><option value="">اختر الأصل</option>{assets.filter((asset) => asset.organization_id).map((asset) => <option key={asset.id} value={asset.id}>{asset.ci_number} — {asset.name}</option>)}</select></label>
                     <label>اسم الفحص<input required maxLength="160" value={checkForm.check_name} onChange={(event) => setCheckForm({ ...checkForm, check_name: event.target.value })} placeholder="مثال: الصفحة الرئيسية" /></label>
                     <label className="wide">عنوان الخدمة<input required type="url" value={checkForm.target} onChange={(event) => setCheckForm({ ...checkForm, target: event.target.value })} placeholder="https://example.com/health" dir="ltr" /></label>
                     <label>درجة الخطورة<select value={checkForm.severity} onChange={(event) => setCheckForm({ ...checkForm, severity: event.target.value })}><option value="critical">حرج</option><option value="high">مرتفع</option><option value="medium">متوسط</option><option value="low">منخفض</option></select></label>
