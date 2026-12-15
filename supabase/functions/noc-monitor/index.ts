@@ -214,9 +214,7 @@ Deno.serve(async (request: Request) => {
   if (request.method !== "POST") return jsonResponse({ error: "Method not allowed" }, 405);
 
   const authorization = request.headers.get("Authorization");
-  if (!authorization?.startsWith("Bearer ")) {
-    return jsonResponse({ error: "Authentication is required." }, 401);
-  }
+  const schedulerToken = request.headers.get("x-noc-scheduler-token");
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const publicKey = Deno.env.get("SUPABASE_ANON_KEY") || Deno.env.get("SUPABASE_PUBLISHABLE_KEY");
@@ -226,25 +224,46 @@ Deno.serve(async (request: Request) => {
     return jsonResponse({ error: "The monitoring worker is not configured." }, 503);
   }
 
-  const userClient = createClient(supabaseUrl, publicKey, {
-    auth: { persistSession: false, autoRefreshToken: false },
-    global: { headers: { Authorization: authorization } }
-  });
+  if (schedulerToken) {
+    // The database stores the expected random token in Vault. This RPC returns
+    // only a boolean and never exposes the secret to the Edge Function.
+    const verifierClient = createClient(supabaseUrl, publicKey, {
+      auth: { persistSession: false, autoRefreshToken: false }
+    });
+    const { data: schedulerAllowed, error: schedulerError } = await verifierClient.rpc(
+      "verify_noc_scheduler_token",
+      { p_token: schedulerToken }
+    );
 
-  const { data: userResult, error: userError } = await userClient.auth.getUser();
-  if (userError || !userResult?.user) {
-    return jsonResponse({ error: "The session is invalid or expired." }, 401);
-  }
+    if (schedulerError || schedulerAllowed !== true) {
+      return jsonResponse({ error: "The scheduler credential is invalid." }, 403);
+    }
+  } else {
+    // Manual runs still require a real Auth session and support.manage.
+    if (!authorization?.startsWith("Bearer ")) {
+      return jsonResponse({ error: "Authentication is required." }, 401);
+    }
 
-  const { data: permission, error: permissionError } = await userClient.rpc(
-    "current_user_has_permission",
-    { p_permission_key: "support.manage" }
-  );
-  const canManage = permission === true || permission?.allowed === true ||
-    permission?.data === true || permission?.data?.allowed === true;
+    const userClient = createClient(supabaseUrl, publicKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+      global: { headers: { Authorization: authorization } }
+    });
 
-  if (permissionError || !canManage) {
-    return jsonResponse({ error: "The support.manage permission is required." }, 403);
+    const { data: userResult, error: userError } = await userClient.auth.getUser();
+    if (userError || !userResult?.user) {
+      return jsonResponse({ error: "The session is invalid or expired." }, 401);
+    }
+
+    const { data: permission, error: permissionError } = await userClient.rpc(
+      "current_user_has_permission",
+      { p_permission_key: "support.manage" }
+    );
+    const canManage = permission === true || permission?.allowed === true ||
+      permission?.data === true || permission?.data?.allowed === true;
+
+    if (permissionError || !canManage) {
+      return jsonResponse({ error: "The support.manage permission is required." }, 403);
+    }
   }
 
   let requestedLimit = 3;
