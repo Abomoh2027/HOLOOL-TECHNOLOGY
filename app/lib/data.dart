@@ -8,6 +8,17 @@ import 'config.dart';
 
 String _asString(dynamic value) => value == null ? '' : '$value';
 
+bool canCustomerRespondToQuote({
+  required String userId,
+  required String? customerUserId,
+  required String? organizationId,
+  required Set<String> activeOrganizationIds,
+}) {
+  if (customerUserId == userId) return true;
+  return organizationId != null &&
+      activeOrganizationIds.contains(organizationId);
+}
+
 String createClientSubmissionId() {
   final random = Random.secure();
   final bytes = List<int>.generate(16, (_) => random.nextInt(256));
