@@ -19,27 +19,53 @@ function isPrivateIPv4(address: string) {
     (a === 100 && b >= 64 && b <= 127) ||
     (a === 169 && b === 254) ||
     (a === 172 && b >= 16 && b <= 31) ||
-    (a === 192 && b === 168) ||
-    (a === 192 && b === 0 && c === 2) ||
+    (a === 192 && (b === 0 || b === 168 || (b === 88 && c === 99))) ||
     (a === 198 && (b === 18 || b === 19 || (b === 51 && c === 100))) ||
-    (a === 203 && b === 0 && c === 113) ||
-    (a === 255 && b === 255 && c === 255);
+    (a === 203 && b === 0 && c === 113);
 }
 
 function isPublicIPv6(address: string) {
-  const value = address.toLowerCase().replace(/^\[|\]$/g, "");
+  const value = address.toLowerCase().replace(/^\\[|\\]$/g, "");
   if (value.includes(".")) return false;
-  if (!(value.startsWith("2") || value.startsWith("3"))) return false;
-  if (value.startsWith("2001:db8") || value.startsWith("2001:10")) return false;
+
+  const halves = value.split("::");
+  if (halves.length > 2) return false;
+  const left = halves[0] ? halves[0].split(":") : [];
+  const right = halves.length === 2 && halves[1] ? halves[1].split(":") : [];
+  const missing = 8 - left.length - right.length;
+  if ((halves.length === 1 && missing !== 0) || (halves.length === 2 && missing < 1)) return false;
+
+  const groups = [
+    ...left,
+    ...Array(halves.length === 2 ? missing : 0).fill("0"),
+    ...right
+  ].map((part) => {
+    if (!/^[0-9a-f]{1,4}$/.test(part)) return -1;
+    return Number.parseInt(part, 16);
+  });
+  if (groups.length !== 8 || groups.some((part) => part < 0)) return false;
+  if (groups[0] < 0x2000 || groups[0] > 0x3fff) return false;
+
+  if (groups[0] === 0x2001 && groups[1] <= 0x01ff) return false; // 2001:0000::/23
+  if (groups[0] === 0x2001 && groups[1] === 0x0db8) return false; // 2001:db8::/32
+  if (groups[0] === 0x2001 && groups[1] === 0x0002 && groups[2] === 0) return false; // 2001:2::/48
+  if (groups[0] === 0x2001 && (groups[1] & 0xfff0) === 0x0020) return false; // 2001:20::/28
+  if (groups[0] === 0x2002) return false; // 6to4 transition
+  if (groups[0] === 0x3fff && (groups[1] & 0xfff0) === 0) return false; // documentation
   return true;
 }
 
 function isPublicAddress(address: string) {
-  const value = address.replace(/^\[|\]$/g, "");
+  const value = address.replace(/^\\[|\\]$/g, "");
   return value.includes(":") ? isPublicIPv6(value) : !isPrivateIPv4(value);
 }
 
-async function assertPublicTarget(target: string) {
+type ResolvedMonitorTarget = {
+  url: URL;
+  addresses: string[];
+};
+
+async function assertPublicTarget(target: string): Promise<ResolvedMonitorTarget> {
   let url: URL;
   try {
     url = new URL(target);
@@ -51,7 +77,7 @@ async function assertPublicTarget(target: string) {
     throw new Error("INVALID_TARGET");
   }
 
-  const hostname = url.hostname.toLowerCase().replace(/^\[|\]$/g, "").replace(/\.$/, "");
+  const hostname = url.hostname.toLowerCase().replace(/^\\[|\\]$/g, "").replace(/\\.$/, "");
   if (!hostname || hostname === "localhost" ||
       hostname.endsWith(".localhost") || hostname.endsWith(".local") ||
       hostname.endsWith(".internal") || hostname.endsWith(".test") ||
@@ -59,16 +85,14 @@ async function assertPublicTarget(target: string) {
     throw new Error("PRIVATE_TARGET_BLOCKED");
   }
 
-  // Block non-public IP literals before any outbound request.
   if (/^[0-9.]+$/.test(hostname) || hostname.includes(":")) {
     if (!isPublicAddress(hostname)) throw new Error("PRIVATE_TARGET_BLOCKED");
-    return url;
+    return { url, addresses: [hostname] };
   }
 
-  // Resolve both address families and reject private, loopback, link-local,
-  // documentation, multicast, and other non-public ranges before probing.
-  const addresses: string[] = [];
-  for (const type of ["A", "AAAA"]) {
+  // Resolve once, validate every answer, then connect to one of these numeric
+  // addresses directly. No later HTTP-layer DNS lookup is allowed.
+  const lookups = await Promise.all(["A", "AAAA"].map(async (type) => {
     const dnsUrl = "https://dns.google/resolve?name=" +
       encodeURIComponent(hostname) + "&type=" + type;
     const response = await fetch(dnsUrl, {
@@ -78,16 +102,98 @@ async function assertPublicTarget(target: string) {
     });
     if (!response.ok) throw new Error("DNS_LOOKUP_FAILED");
     const payload = await response.json();
-    for (const answer of payload?.Answer || []) {
-      if (answer.type === 1 || answer.type === 28) addresses.push(String(answer.data || ""));
-    }
-  }
+    return (payload?.Answer || [])
+      .filter((answer: { type?: number }) => answer.type === (type === "A" ? 1 : 28))
+      .map((answer: { data?: string }) => String(answer.data || ""));
+  }));
 
+  const addresses = [...new Set(lookups.flat())];
   if (addresses.length === 0) throw new Error("DNS_LOOKUP_FAILED");
   if (addresses.some((address) => !isPublicAddress(address))) {
     throw new Error("PRIVATE_TARGET_BLOCKED");
   }
-  return url;
+  return { url, addresses };
+}
+
+async function writeAll(connection: Deno.Conn, data: Uint8Array) {
+  let offset = 0;
+  while (offset < data.length) {
+    const written = await connection.write(data.subarray(offset));
+    if (written <= 0) throw new Error("NETWORK_ERROR");
+    offset += written;
+  }
+}
+
+async function readHttpStatus(connection: Deno.Conn): Promise<number> {
+  const buffer = new Uint8Array(2048);
+  const decoder = new TextDecoder();
+  let responseLine = "";
+
+  while (responseLine.length < 8192) {
+    const count = await connection.read(buffer);
+    if (count === null) break;
+    responseLine += decoder.decode(buffer.subarray(0, count), { stream: true });
+    const lineEnd = responseLine.indexOf("\\r\\n");
+    if (lineEnd >= 0) {
+      const match = responseLine.slice(0, lineEnd).match(/^HTTP\\/1\\.[01] (\\d{3})(?:\\s|$)/);
+      if (!match) throw new Error("NETWORK_ERROR");
+      return Number(match[1]);
+    }
+  }
+  throw new Error("NETWORK_ERROR");
+}
+
+async function requestPinnedHttpStatus(target: ResolvedMonitorTarget, timeoutMs: number): Promise<number> {
+  const { url, addresses } = target;
+  const port = Number(url.port || (url.protocol === "https:" ? 443 : 80));
+  const tlsHostname = url.hostname.replace(/^\\[|\\]$/g, "");
+  const requestTarget = (url.pathname || "/") + url.search;
+  const request = new TextEncoder().encode(
+    "GET " + requestTarget + " HTTP/1.1\\r\\n" +
+    "Host: " + url.host + "\\r\\n" +
+    "Accept: text/html,application/json;q=0.9,*/*;q=0.8\\r\\n" +
+    "User-Agent: HOLOOL-NOC/1.0\\r\\n" +
+    "Connection: close\\r\\n\\r\\n"
+  );
+
+  const controller = new AbortController();
+  let connection: Deno.Conn | null = null;
+  const timer = setTimeout(() => {
+    controller.abort();
+    try { connection?.close(); } catch { /* connection may already be closed */ }
+  }, timeoutMs);
+
+  try {
+    for (const address of addresses) {
+      try {
+        const dialHost = address.includes(":") ? "[" + address + "]" : address;
+        connection = await Deno.connect({
+          hostname: dialHost,
+          port,
+          transport: "tcp",
+          signal: controller.signal
+        });
+
+        if (url.protocol === "https:") {
+          connection = await Deno.startTls(connection, {
+            hostname: tlsHostname,
+            alpnProtocols: ["http/1.1"]
+          });
+        }
+
+        await writeAll(connection, request);
+        return await readHttpStatus(connection);
+      } catch (error) {
+        if (controller.signal.aborted) throw new Error("TIMEOUT");
+        try { connection?.close(); } catch { /* try the next validated address */ }
+        connection = null;
+      }
+    }
+    throw new Error("NETWORK_ERROR");
+  } finally {
+    clearTimeout(timer);
+    try { connection?.close(); } catch { /* connection may already be closed */ }
+  }
 }
 
 function publicError(code: string) {
@@ -180,32 +286,15 @@ Deno.serve(async (request: Request) => {
     let latencyMs: number | null = null;
 
     try {
-      const url = await assertPublicTarget(check.target);
-      const controller = new AbortController();
+      const target = await assertPublicTarget(check.target);
       const timeoutMs = Math.min(15000, Math.max(1000, Number(check.timeout_seconds || 10) * 1000));
-      const timer = setTimeout(() => controller.abort(), timeoutMs);
-
-      try {
-        const response = await fetch(url.toString(), {
-          method: "GET",
-          redirect: "manual",
-          headers: {
-            accept: "text/html,application/json;q=0.9,*/*;q=0.8",
-            "user-agent": "HOLOOL-NOC/1.0"
-          },
-          signal: controller.signal
-        });
-        httpStatus = response.status;
-        await response.body?.cancel();
-        latencyMs = Date.now() - startedAt;
-        const expected = check.expected_status_code == null
-          ? response.status >= 200 && response.status < 300
-          : response.status === check.expected_status_code;
-        eventStatus = expected ? "up" : "down";
-        if (!expected) errorCode = "HTTP_ERROR";
-      } finally {
-        clearTimeout(timer);
-      }
+      httpStatus = await requestPinnedHttpStatus(target, timeoutMs);
+      latencyMs = Date.now() - startedAt;
+      const expected = check.expected_status_code == null
+        ? httpStatus >= 200 && httpStatus < 300
+        : httpStatus === check.expected_status_code;
+      eventStatus = expected ? "up" : "down";
+      if (!expected) errorCode = "HTTP_ERROR";
     } catch (error) {
       const message = error instanceof Error ? error.message : "";
       if (message === "PRIVATE_TARGET_BLOCKED" || message === "INVALID_TARGET") {
