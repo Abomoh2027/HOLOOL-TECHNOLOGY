@@ -18,7 +18,7 @@ const nextConfig = {
     return [
       {
         source: "/download-app",
-        destination: "https://github.com/Abomoh2027/HOLOOL-TECHNOLOGY/releases/download/android-direct-v1.1.0/app-release.apk",
+        destination: "https://github.com/Abomoh2027/HOLOOL-TECHNOLOGY/releases/download/android-direct-v1.1.1/app-release.apk",
         permanent: false
       }
     ];
