@@ -90,3 +90,4 @@ This index mirrors the applied migration entries reported by the live Supabase p
 | `20261215194001` | `enable_realtime_for_itsm_change_approvals` |
 | `20261215202144` | `enable_realtime_for_incident_postmortems` |
 | `20261215202958` | `require_organization_scope_for_monitoring` |
+| `20261215221411` | `schedule_noc_monitor_with_vault_token` |
