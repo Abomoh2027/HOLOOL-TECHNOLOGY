@@ -2,9 +2,7 @@
 
 Project: `uuazlovjwocemtbdmfzb`
 
-This index mirrors the 84 applied migration entries reported by the live Supabase project. Each entry has a corresponding SQL file in `supabase/migrations/` named `<version>_<name>.sql`.
-
-The SQL files were exported from the migration statement records retained in the project's `supabase_migrations.schema_migrations` table. Preserve their lexical order by version when recreating a fresh database. Review the SQL and configure secrets separately before running migrations against any other project.
+This index mirrors the applied migration entries reported by the live Supabase project. The three ITSM change-approval migrations introduced in this branch are tracked under `supabase/migrations/`. Some earlier historical migration SQL files are not currently present in this repository, so this index alone is not a complete fresh-database bootstrap. Recover and review those source migrations before replaying the full history in another project. Preserve migration order by version and configure secrets separately.
 
 | `20261203195130` | `restrict_rls_auto_enable_execution` |
 | `20261203195324` | `holool_foundation_identity_catalog_sales` |
