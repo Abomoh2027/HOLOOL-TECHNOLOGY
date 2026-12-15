@@ -911,7 +911,7 @@ export default function OperationsPage() {
         <div className="admin-heading ops-heading">
           <div><span className="admin-kicker">IT SERVICE OPERATIONS</span><h1>مركز العمليات التقنية</h1><p>مراقبة الخدمات وإدارة الحوادث والأصول والتغييرات التقنية من مكان واحد.</p></div>
           <div className="ops-heading-actions">
-            <span className="ops-live"><i /> تحديثات لحظية</span>
+            <span className="ops-live"><i /> مراقبة مجدولة كل دقيقة</span>
             {canManage && <button className="admin-primary" onClick={runMonitorCycle} disabled={busy}>{busy ? "جارٍ الفحص..." : "▶ تشغيل دورة الفحص"}</button>}
             <button className="admin-secondary" onClick={() => refreshData()} disabled={loading}>{loading ? "جارٍ التحديث..." : "↻ تحديث البيانات"}</button>
           </div>
@@ -993,7 +993,7 @@ export default function OperationsPage() {
                 <div className="ops-health-line"><span>الخدمات المتدهورة</span><strong>{formatNumber(overview.currently_degraded_checks ?? degradedCheckCount)}</strong></div>
                 <div className="ops-health-line"><span>نوافذ الصيانة خلال 7 أيام</span><strong>{formatNumber(overview.upcoming_maintenance_windows)}</strong></div>
                 <div className="ops-health-line"><span>آخر تحديث</span><strong>{lastUpdated ? formatDate(lastUpdated) : "—"}</strong></div>
-                <p className="ops-footnote">تظهر نتائج الفحص بعد نشر عامل مراقبة موثوق وإرسال قراءات إلى قاعدة البيانات.</p>
+                <p className="ops-footnote">ينفذ عامل المراقبة الفحوصات المستحقة تلقائياً كل دقيقة، بحد أقصى 3 فحوصات في الدورة، مع إمكانية التشغيل اليدوي من حساب مخوّل.</p>
               </section>
             </div>
           </>
