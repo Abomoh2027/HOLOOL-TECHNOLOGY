@@ -65,7 +65,7 @@ export function parsePublicMonitorTarget(target: string): URL {
     throw new Error("INVALID_TARGET");
   }
 
-  const hostname = url.hostname.toLowerCase().replace(/^\[|\]$/g, "").replace(/\\.$/, "");
+  const hostname = url.hostname.toLowerCase().replace(/^\[|\]$/g, "").replace(/\.$/, "");
   if (
     !hostname ||
     hostname === "localhost" ||
