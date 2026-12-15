@@ -420,7 +420,9 @@ class _CustomerDashboardState extends State<_CustomerDashboard> {
       customerUserId: quote['customer_user_id']?.toString(),
       organizationId: quote['organization_id']?.toString(),
       activeOrganizationIds: activeOrganizationIds,
-    )) return;
+    )) {
+      return;
+    }
     final controller = TextEditingController();
     final comment = await showDialog<String>(
       context: context,
