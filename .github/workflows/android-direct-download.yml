@@ -9,6 +9,10 @@ on:
       - '.github/workflows/android-direct-download.yml'
   workflow_dispatch:
 
+concurrency:
+  group: holool-android-direct-release-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: write
 
@@ -66,8 +70,8 @@ jobs:
       - name: Publish direct download release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: android-direct-v1.1.0
-          name: "Holool Android 1.1.0 — Direct Download"
+          tag_name: android-direct-v1.1.1
+          name: "Holool Android 1.1.1 — Direct Download"
           body: |
             Direct-install Android package for Holool Technology.
             
