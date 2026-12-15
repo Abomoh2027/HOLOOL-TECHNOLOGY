@@ -67,6 +67,37 @@ const emptyChange = {
   implementation_plan: "", rollback_plan: "", impact_analysis: "", test_plan: ""
 };
 
+const emptyAction = {
+  action_title: "", description: "", action_type: "corrective",
+  priority: "medium", due_at: ""
+};
+
+const postmortemCategories = [
+  ["software_defect", "خلل برمجي"],
+  ["infrastructure", "البنية التحتية"],
+  ["human_error", "خطأ بشري"],
+  ["capacity", "السعة والأداء"],
+  ["security", "أمني"],
+  ["third_party", "طرف خارجي"],
+  ["process", "إجراء تشغيلي"],
+  ["unknown", "غير محدد"]
+];
+
+const actionTypes = [
+  ["corrective", "تصحيحي"],
+  ["preventive", "وقائي"],
+  ["detective", "كاشف"],
+  ["process_improvement", "تحسين إجراء"]
+];
+
+const actionStatuses = [
+  ["open", "مفتوح"],
+  ["in_progress", "قيد التنفيذ"],
+  ["blocked", "متعثر"],
+  ["completed", "مكتمل"],
+  ["cancelled", "ملغى"]
+];
+
 function allowed(result) {
   return result === true || result?.allowed === true ||
     result?.data === true || result?.data?.allowed === true;
@@ -100,16 +131,19 @@ function StatusPill({ value }) {
   const tone = {
     up: "good", active: "good", resolved: "good", completed: "good",
     down: "danger", critical: "danger", p1: "danger",
-    degraded: "warn", investigating: "warn", monitoring: "warn",
-    new: "info", draft: "info", planned: "info"
+    degraded: "warn", investigating: "warn", monitoring: "warn", in_review: "warn", blocked: "warn",
+    new: "info", draft: "info", planned: "info", open: "info",
+    published: "good", in_progress: "warn"
   }[value] || "muted";
   const names = {
     up: "يعمل", down: "متوقف", degraded: "متدهور", unknown: "غير معروف",
     active: "نشط", new: "جديد", investigating: "قيد التحقيق",
     identified: "تم تحديد السبب", monitoring: "تحت المراقبة",
     resolved: "تم الحل", closed: "مغلق", draft: "مسودة",
+    in_review: "قيد المراجعة", published: "منشور",
     submitted: "مرسل", assessment: "قيد التقييم", approved: "معتمد",
     scheduled: "مجدول", implementing: "قيد التنفيذ", completed: "مكتمل",
+    in_progress: "قيد التنفيذ", open: "مفتوح", blocked: "متعثر",
     failed: "فشل", rolled_back: "تم التراجع", rejected: "مرفوض",
     cancelled: "ملغى", planned: "مجدول", maintenance: "صيانة",
     p1: "حرج جداً", p2: "مرتفع", p3: "متوسط", p4: "منخفض",
@@ -148,6 +182,12 @@ export default function OperationsPage() {
   const [selectedApprovalChangeId, setSelectedApprovalChangeId] = useState(null);
   const [approvalSelection, setApprovalSelection] = useState([]);
   const [postmortems, setPostmortems] = useState([]);
+  const [postmortemActions, setPostmortemActions] = useState([]);
+  const [editingPostmortemId, setEditingPostmortemId] = useState(null);
+  const [postmortemDraft, setPostmortemDraft] = useState({});
+  const [activeActionPostmortemId, setActiveActionPostmortemId] = useState(null);
+  const [actionForm, setActionForm] = useState(emptyAction);
+  const [assignActionToMe, setAssignActionToMe] = useState(true);
   const [selectedIncident, setSelectedIncident] = useState(null);
   const [assetForm, setAssetForm] = useState(emptyAsset);
   const [checkForm, setCheckForm] = useState(emptyCheck);
@@ -190,8 +230,11 @@ export default function OperationsPage() {
         .select("id,change_number,title,description,change_type,risk_level,status,planned_start_at,planned_end_at,requested_by,created_at,implementation_plan,rollback_plan")
         .order("created_at", { ascending: false }).limit(100),
       db.from("itsm_incident_postmortems")
-        .select("id,incident_id,status,executive_summary,root_cause_category,reviewed_at,published_at,created_at")
+        .select("id,incident_id,status,executive_summary,customer_impact,technical_impact,detection_method,root_cause_category,root_cause,contributing_factors,what_went_well,what_went_poorly,timeline,reviewed_by,reviewed_at,published_at,created_at,updated_at")
         .order("created_at", { ascending: false }).limit(100),
+      db.from("itsm_postmortem_actions")
+        .select("id,postmortem_id,action_title,description,action_type,priority,status,assigned_to,due_at,completed_at,created_at,updated_at")
+        .order("created_at", { ascending: true }).limit(300),
       db.from("customer_organizations")
         .select("id,display_name").order("display_name", { ascending: true }).limit(150),
       db.from("itsm_change_approvals")
@@ -201,11 +244,11 @@ export default function OperationsPage() {
     ]);
 
     const [overviewResult, checksResult, incidentsResult, assetsResult,
-      windowsResult, changesResult, postmortemsResult, organizationsResult,
+      windowsResult, changesResult, postmortemsResult, actionsResult, organizationsResult,
       approvalsResult, approversResult] = results;
     const coreErrors = [
       overviewResult.error, checksResult.error, incidentsResult.error,
-      assetsResult.error, changesResult.error
+      assetsResult.error, changesResult.error, postmortemsResult.error, actionsResult.error
     ].filter(Boolean).map((item) => item.message);
 
     setOverview(overviewResult.data || blankOverview);
@@ -215,6 +258,7 @@ export default function OperationsPage() {
     setWindows(windowsResult.data || []);
     setChanges(changesResult.data || []);
     setPostmortems(postmortemsResult.data || []);
+    setPostmortemActions(actionsResult.data || []);
     setOrganizations(organizationsResult.data || []);
     setApprovals(approvalsResult.data || []);
     setApprovers(approversResult.error ? [] : (approversResult.data || []));
@@ -316,6 +360,8 @@ export default function OperationsPage() {
       .on("postgres_changes", { event: "*", schema: "public", table: "monitoring_events" }, refreshData)
       .on("postgres_changes", { event: "*", schema: "public", table: "itsm_incidents" }, refreshData)
       .on("postgres_changes", { event: "*", schema: "public", table: "itsm_change_approvals" }, refreshData)
+      .on("postgres_changes", { event: "*", schema: "public", table: "itsm_incident_postmortems" }, refreshData)
+      .on("postgres_changes", { event: "*", schema: "public", table: "itsm_postmortem_actions" }, refreshData)
       .on("postgres_changes", { event: "*", schema: "public", table: "maintenance_windows" }, refreshData)
       .subscribe();
     return () => { db.removeChannel(channel); };
@@ -503,6 +549,158 @@ export default function OperationsPage() {
     else {
       setPostmortemSummary("");
       notifySuccess("تم إنشاء مسودة مراجعة ما بعد الحادث.");
+      await refreshData();
+    }
+    setBusy(false);
+  }
+
+  function openPostmortemEditor(item) {
+    setEditingPostmortemId(item.id);
+    setPostmortemDraft({
+      executive_summary: item.executive_summary || "",
+      customer_impact: item.customer_impact || "",
+      technical_impact: item.technical_impact || "",
+      detection_method: item.detection_method || "",
+      root_cause_category: item.root_cause_category || "",
+      root_cause: item.root_cause || "",
+      contributing_factors: item.contributing_factors || "",
+      what_went_well: item.what_went_well || "",
+      what_went_poorly: item.what_went_poorly || ""
+    });
+    setError("");
+    setNotice("");
+  }
+
+  async function savePostmortem(event, item) {
+    event.preventDefault();
+    if (!db || !canManage || !session?.user || !item || item.status === "published") return;
+    if (postmortemDraft.executive_summary?.trim().length < 10) {
+      setError("يجب ألا يقل الملخص التنفيذي عن 10 أحرف.");
+      return;
+    }
+
+    setBusy(true);
+    setError("");
+    setNotice("");
+    const { data, error: saveError } = await db.from("itsm_incident_postmortems")
+      .update({
+        executive_summary: postmortemDraft.executive_summary.trim(),
+        customer_impact: postmortemDraft.customer_impact.trim() || null,
+        technical_impact: postmortemDraft.technical_impact.trim() || null,
+        detection_method: postmortemDraft.detection_method.trim() || null,
+        root_cause_category: postmortemDraft.root_cause_category || null,
+        root_cause: postmortemDraft.root_cause.trim() || null,
+        contributing_factors: postmortemDraft.contributing_factors.trim() || null,
+        what_went_well: postmortemDraft.what_went_well.trim() || null,
+        what_went_poorly: postmortemDraft.what_went_poorly.trim() || null,
+        updated_by: session.user.id
+      })
+      .eq("id", item.id)
+      .neq("status", "published")
+      .select("id")
+      .maybeSingle();
+
+    if (saveError || !data) {
+      setError(saveError?.message || "لم يتم حفظ المراجعة؛ قد تكون نُشرت أو تغيرت حالتها.");
+    } else {
+      setEditingPostmortemId(null);
+      notifySuccess("تم حفظ تفاصيل مراجعة ما بعد الحادث.");
+      await refreshData();
+    }
+    setBusy(false);
+  }
+
+  async function transitionPostmortem(item) {
+    if (!db || !canManage || !session?.user || !item) return;
+    const nextStatus = {
+      draft: "in_review",
+      in_review: "approved",
+      approved: "published"
+    }[item.status];
+    if (!nextStatus) return;
+
+    setBusy(true);
+    setError("");
+    setNotice("");
+    const patch = { status: nextStatus, updated_by: session.user.id };
+    if (nextStatus === "approved") {
+      patch.reviewed_by = session.user.id;
+      patch.reviewed_at = new Date().toISOString();
+    }
+    if (nextStatus === "published") patch.published_at = new Date().toISOString();
+
+    const { data, error: transitionError } = await db.from("itsm_incident_postmortems")
+      .update(patch)
+      .eq("id", item.id)
+      .eq("status", item.status)
+      .select("id")
+      .maybeSingle();
+
+    if (transitionError || !data) {
+      setError(transitionError?.message || "تعذر تغيير حالة المراجعة؛ تحقق من حالتها الحالية.");
+    } else {
+      const labels = { in_review: "أُرسلت للمراجعة", approved: "تم اعتماد المراجعة", published: "تم نشر المراجعة" };
+      notifySuccess(labels[nextStatus] + ".");
+      await refreshData();
+    }
+    setBusy(false);
+  }
+
+  async function createPostmortemAction(event, item) {
+    event.preventDefault();
+    if (!db || !canManage || !session?.user || !item || item.status === "published") return;
+    if (actionForm.action_title.trim().length < 5) {
+      setError("عنوان الإجراء يجب ألا يقل عن 5 أحرف.");
+      return;
+    }
+
+    setBusy(true);
+    setError("");
+    setNotice("");
+    const { error: insertError } = await db.from("itsm_postmortem_actions").insert({
+      postmortem_id: item.id,
+      action_title: actionForm.action_title.trim(),
+      description: actionForm.description.trim() || null,
+      action_type: actionForm.action_type,
+      priority: actionForm.priority,
+      status: "open",
+      assigned_to: assignActionToMe ? session.user.id : null,
+      due_at: actionForm.due_at ? new Date(actionForm.due_at).toISOString() : null,
+      created_by: session.user.id
+    });
+
+    if (insertError) {
+      setError(insertError.message);
+    } else {
+      setActionForm(emptyAction);
+      setActiveActionPostmortemId(null);
+      notifySuccess("تم تسجيل الإجراء ضمن خطة المعالجة.");
+      await refreshData();
+    }
+    setBusy(false);
+  }
+
+  async function updatePostmortemAction(action, nextStatus) {
+    if (!db || !canManage || !session?.user || !action ||
+        !actionStatuses.some(([key]) => key === nextStatus)) return;
+
+    setBusy(true);
+    setError("");
+    setNotice("");
+    const { data, error: updateError } = await db.from("itsm_postmortem_actions")
+      .update({
+        status: nextStatus,
+        completed_at: nextStatus === "completed" ? new Date().toISOString() : null,
+        updated_by: session.user.id
+      })
+      .eq("id", action.id)
+      .select("id")
+      .maybeSingle();
+
+    if (updateError || !data) {
+      setError(updateError?.message || "تعذر تحديث حالة الإجراء.");
+    } else {
+      notifySuccess("تم تحديث حالة الإجراء.");
       await refreshData();
     }
     setBusy(false);
@@ -1054,17 +1252,117 @@ export default function OperationsPage() {
 
         {activeTab === "postmortems" && (
           <>
-            <div className="ops-section-heading"><div><h2>مراجعات ما بعد الحوادث</h2><p>توثيق الأثر والأسباب الجذرية والدروس المستفادة والإجراءات الوقائية.</p></div><span className="ops-count-label">{formatNumber(postmortems.length)} مراجعة</span></div>
+            <div className="ops-section-heading">
+              <div><h2>مراجعات ما بعد الحوادث</h2><p>وثّق الأسباب الجذرية، أثر الانقطاع، والدروس والإجراءات الوقائية حتى إغلاقها.</p></div>
+              <span className="ops-count-label">{formatNumber(postmortems.length)} مراجعة · {formatNumber(postmortemActions.length)} إجراء</span>
+            </div>
             <section className="admin-panel">
-              {postmortems.length === 0 ? <EmptyState title="لا توجد مراجعات بعد" detail="أنشئ مراجعة من حادث تم حله أو إغلاقه لتوثيق الدروس والإجراءات اللازمة." /> : (
+              {postmortems.length === 0 ? (
+                <EmptyState title="لا توجد مراجعات بعد" detail="أنشئ مراجعة من حادث تم حله أو إغلاقه لتوثيق الدروس والإجراءات اللازمة." />
+              ) : (
                 <div className="ops-postmortem-list">
-                  {postmortems.map((item) => (
-                    <article className="ops-postmortem-card" key={item.id}>
-                      <div><StatusPill value={item.status} /><small>{formatDate(item.created_at)}</small></div>
-                      <p>{item.executive_summary}</p>
-                      <span>{item.root_cause_category ? "تصنيف السبب: " + item.root_cause_category : "لم يتم تصنيف السبب الجذري بعد"}</span>
-                    </article>
-                  ))}
+                  {postmortems.map((item) => {
+                    const itemActions = postmortemActions.filter((action) => action.postmortem_id === item.id);
+                    const completedActions = itemActions.filter((action) => action.status === "completed").length;
+                    const nextStatus = { draft: "in_review", in_review: "approved", approved: "published" }[item.status];
+                    const transitionLabels = { in_review: "إرسال للمراجعة", approved: "اعتماد المراجعة", published: "نشر المراجعة" };
+                    const categoryName = label(postmortemCategories, item.root_cause_category);
+                    return (
+                      <article className="ops-postmortem-card ops-postmortem-workspace" key={item.id}>
+                        <div className="ops-postmortem-header">
+                          <div className="ops-postmortem-heading">
+                            <StatusPill value={item.status} />
+                            <small>أُنشئت {formatDate(item.created_at)}</small>
+                            {item.reviewed_at && <small>رُوجعت {formatDate(item.reviewed_at)}</small>}
+                          </div>
+                          <span className="ops-postmortem-progress">{formatNumber(completedActions)} / {formatNumber(itemActions.length)} إجراء مكتمل</span>
+                        </div>
+                        <p className="ops-postmortem-summary">{item.executive_summary}</p>
+                        {item.root_cause_category && <span className="ops-postmortem-category">السبب الجذري: {categoryName}</span>}
+
+                        {editingPostmortemId === item.id ? (
+                          <form className="ops-postmortem-editor" onSubmit={(event) => savePostmortem(event, item)}>
+                            <label className="wide">الملخص التنفيذي<textarea rows="3" required minLength="10" value={postmortemDraft.executive_summary || ""} onChange={(event) => setPostmortemDraft({ ...postmortemDraft, executive_summary: event.target.value })} /></label>
+                            <label>أثر الحادث على العميل<textarea rows="2" value={postmortemDraft.customer_impact || ""} onChange={(event) => setPostmortemDraft({ ...postmortemDraft, customer_impact: event.target.value })} /></label>
+                            <label>الأثر التقني<textarea rows="2" value={postmortemDraft.technical_impact || ""} onChange={(event) => setPostmortemDraft({ ...postmortemDraft, technical_impact: event.target.value })} /></label>
+                            <label>طريقة اكتشاف الحادث<textarea rows="2" value={postmortemDraft.detection_method || ""} onChange={(event) => setPostmortemDraft({ ...postmortemDraft, detection_method: event.target.value })} /></label>
+                            <label>تصنيف السبب الجذري<select value={postmortemDraft.root_cause_category || ""} onChange={(event) => setPostmortemDraft({ ...postmortemDraft, root_cause_category: event.target.value })}><option value="">غير محدد</option>{postmortemCategories.map(([key, name]) => <option key={key} value={key}>{name}</option>)}</select></label>
+                            <label className="wide">السبب الجذري<textarea rows="3" value={postmortemDraft.root_cause || ""} onChange={(event) => setPostmortemDraft({ ...postmortemDraft, root_cause: event.target.value })} /></label>
+                            <label className="wide">العوامل المساهمة<textarea rows="2" value={postmortemDraft.contributing_factors || ""} onChange={(event) => setPostmortemDraft({ ...postmortemDraft, contributing_factors: event.target.value })} /></label>
+                            <label>ما الذي سار جيداً؟<textarea rows="2" value={postmortemDraft.what_went_well || ""} onChange={(event) => setPostmortemDraft({ ...postmortemDraft, what_went_well: event.target.value })} /></label>
+                            <label>ما الذي يحتاج إلى تحسين؟<textarea rows="2" value={postmortemDraft.what_went_poorly || ""} onChange={(event) => setPostmortemDraft({ ...postmortemDraft, what_went_poorly: event.target.value })} /></label>
+                            <div className="ops-form-actions wide">
+                              <button className="admin-primary" disabled={busy}>{busy ? "جارٍ الحفظ..." : "حفظ تفاصيل المراجعة"}</button>
+                              <button type="button" className="admin-secondary" onClick={() => setEditingPostmortemId(null)}>إلغاء</button>
+                            </div>
+                          </form>
+                        ) : (
+                          <>
+                            {(item.customer_impact || item.technical_impact || item.root_cause || item.contributing_factors || item.what_went_well || item.what_went_poorly) && (
+                              <div className="ops-postmortem-details">
+                                {item.customer_impact && <div><strong>أثر العميل</strong><p>{item.customer_impact}</p></div>}
+                                {item.technical_impact && <div><strong>الأثر التقني</strong><p>{item.technical_impact}</p></div>}
+                                {item.detection_method && <div><strong>الاكتشاف</strong><p>{item.detection_method}</p></div>}
+                                {item.root_cause && <div><strong>السبب الجذري</strong><p>{item.root_cause}</p></div>}
+                                {item.contributing_factors && <div><strong>العوامل المساهمة</strong><p>{item.contributing_factors}</p></div>}
+                                {item.what_went_well && <div><strong>ما سار جيداً</strong><p>{item.what_went_well}</p></div>}
+                                {item.what_went_poorly && <div><strong>فرص التحسين</strong><p>{item.what_went_poorly}</p></div>}
+                              </div>
+                            )}
+                            {canManage && item.status !== "published" && (
+                              <div className="ops-postmortem-controls">
+                                <button className="admin-secondary" disabled={busy} onClick={() => openPostmortemEditor(item)}>تحرير تفاصيل المراجعة</button>
+                                {nextStatus && <button className="admin-primary" disabled={busy} onClick={() => transitionPostmortem(item)}>{transitionLabels[nextStatus]}</button>}
+                              </div>
+                            )}
+                          </>
+                        )}
+
+                        <div className="ops-action-plan">
+                          <div className="ops-action-plan-heading">
+                            <div><strong>خطة الإجراءات</strong><small>التصحيحات والوقاية والتحسين</small></div>
+                            {canManage && item.status !== "published" && (
+                              <button className="ops-text-button" onClick={() => {
+                                setActiveActionPostmortemId(activeActionPostmortemId === item.id ? null : item.id);
+                                setActionForm(emptyAction);
+                              }}>{activeActionPostmortemId === item.id ? "إغلاق النموذج" : "＋ إضافة إجراء"}</button>
+                            )}
+                          </div>
+                          {activeActionPostmortemId === item.id && canManage && item.status !== "published" && (
+                            <form className="ops-action-form" onSubmit={(event) => createPostmortemAction(event, item)}>
+                              <label className="wide">عنوان الإجراء<input required minLength="5" maxLength="200" value={actionForm.action_title} onChange={(event) => setActionForm({ ...actionForm, action_title: event.target.value })} /></label>
+                              <label className="wide">التفاصيل<textarea rows="2" value={actionForm.description} onChange={(event) => setActionForm({ ...actionForm, description: event.target.value })} /></label>
+                              <label>نوع الإجراء<select value={actionForm.action_type} onChange={(event) => setActionForm({ ...actionForm, action_type: event.target.value })}>{actionTypes.map(([key, name]) => <option key={key} value={key}>{name}</option>)}</select></label>
+                              <label>الأولوية<select value={actionForm.priority} onChange={(event) => setActionForm({ ...actionForm, priority: event.target.value })}><option value="low">منخفضة</option><option value="medium">متوسطة</option><option value="high">مرتفعة</option><option value="critical">حرجة</option></select></label>
+                              <label>تاريخ الاستحقاق<input type="date" value={actionForm.due_at} onChange={(event) => setActionForm({ ...actionForm, due_at: event.target.value })} /></label>
+                              <label className="ops-action-assign"><input type="checkbox" checked={assignActionToMe} onChange={(event) => setAssignActionToMe(event.target.checked)} /> إسناد الإجراء إلى حسابي</label>
+                              <div className="ops-form-actions wide"><button className="admin-primary" disabled={busy}>{busy ? "جارٍ الحفظ..." : "حفظ الإجراء"}</button></div>
+                            </form>
+                          )}
+                          {itemActions.length === 0 ? (
+                            <p className="ops-no-actions">لا توجد إجراءات مسجلة لهذه المراجعة.</p>
+                          ) : (
+                            <div className="ops-action-list">
+                              {itemActions.map((action) => (
+                                <div className="ops-action-row" key={action.id}>
+                                  <div className="ops-action-main">
+                                    <strong>{action.action_title}</strong>
+                                    {action.description && <p>{action.description}</p>}
+                                    <div><StatusPill value={action.priority} /><span>{label(actionTypes, action.action_type)}</span><span>{action.assigned_to === session.user.id ? "مسند إليّ" : "غير مسند"}</span>{action.due_at && <small>الاستحقاق {formatDate(action.due_at)}</small>}</div>
+                                  </div>
+                                  {canManage ? (
+                                    <select aria-label="حالة الإجراء" value={action.status} disabled={busy || item.status === "published"} onChange={(event) => updatePostmortemAction(action, event.target.value)}>
+                                      {actionStatuses.map(([key, name]) => <option key={key} value={key}>{name}</option>)}
+                                    </select>
+                                  ) : <StatusPill value={action.status} />}
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      </article>
+                    );
+                  })}
                 </div>
               )}
             </section>
