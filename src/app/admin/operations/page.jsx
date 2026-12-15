@@ -87,6 +87,15 @@ function label(options, value) {
   return options.find((item) => item[0] === value)?.[1] || value || "—";
 }
 
+function requiredApproverCount(change) {
+  if (change?.change_type === "standard") return 0;
+  return change?.risk_level === "critical" ? 2 : 1;
+}
+
+function decisionLabel(decision) {
+  return decision === "approved" ? "موافق" : decision === "rejected" ? "مرفوض" : "بانتظار القرار";
+}
+
 function StatusPill({ value }) {
   const tone = {
     up: "good", active: "good", resolved: "good", completed: "good",
@@ -134,6 +143,10 @@ export default function OperationsPage() {
   const [organizations, setOrganizations] = useState([]);
   const [windows, setWindows] = useState([]);
   const [changes, setChanges] = useState([]);
+  const [approvals, setApprovals] = useState([]);
+  const [approvers, setApprovers] = useState([]);
+  const [selectedApprovalChangeId, setSelectedApprovalChangeId] = useState(null);
+  const [approvalSelection, setApprovalSelection] = useState([]);
   const [postmortems, setPostmortems] = useState([]);
   const [selectedIncident, setSelectedIncident] = useState(null);
   const [assetForm, setAssetForm] = useState(emptyAsset);
@@ -180,11 +193,16 @@ export default function OperationsPage() {
         .select("id,incident_id,status,executive_summary,root_cause_category,reviewed_at,published_at,created_at")
         .order("created_at", { ascending: false }).limit(100),
       db.from("customer_organizations")
-        .select("id,display_name").order("display_name", { ascending: true }).limit(150)
+        .select("id,display_name").order("display_name", { ascending: true }).limit(150),
+      db.from("itsm_change_approvals")
+        .select("id,change_id,approver_user_id,decision,comments,decided_at,created_at")
+        .order("created_at", { ascending: true }).limit(500),
+      db.rpc("list_support_approvers")
     ]);
 
     const [overviewResult, checksResult, incidentsResult, assetsResult,
-      windowsResult, changesResult, postmortemsResult, organizationsResult] = results;
+      windowsResult, changesResult, postmortemsResult, organizationsResult,
+      approvalsResult, approversResult] = results;
     const coreErrors = [
       overviewResult.error, checksResult.error, incidentsResult.error,
       assetsResult.error, changesResult.error
@@ -198,6 +216,9 @@ export default function OperationsPage() {
     setChanges(changesResult.data || []);
     setPostmortems(postmortemsResult.data || []);
     setOrganizations(organizationsResult.data || []);
+    setApprovals(approvalsResult.data || []);
+    setApprovers(approversResult.error ? [] : (approversResult.data || []));
+    if (approvalsResult.error) coreErrors.push(approvalsResult.error.message);
     if (coreErrors.length) setError(coreErrors.join(" · "));
     setLastUpdated(new Date());
     setLoading(false);
@@ -294,6 +315,7 @@ export default function OperationsPage() {
       .on("postgres_changes", { event: "*", schema: "public", table: "monitoring_checks" }, refreshData)
       .on("postgres_changes", { event: "*", schema: "public", table: "monitoring_events" }, refreshData)
       .on("postgres_changes", { event: "*", schema: "public", table: "itsm_incidents" }, refreshData)
+      .on("postgres_changes", { event: "*", schema: "public", table: "itsm_change_approvals" }, refreshData)
       .on("postgres_changes", { event: "*", schema: "public", table: "maintenance_windows" }, refreshData)
       .subscribe();
     return () => { db.removeChannel(channel); };
@@ -523,36 +545,93 @@ export default function OperationsPage() {
   }
 
   async function submitChange(change) {
-    if (!db || !canManage || !change) return;
+    if (!db || !canManage || !change || change.status !== "draft") return;
+    const required = requiredApproverCount(change);
+    if (approvalSelection.length !== required) {
+      setError("اختر " + formatNumber(required) + " من الموافقين قبل إرسال طلب التغيير.");
+      return;
+    }
+
     setBusy(true);
     setError("");
     setNotice("");
-    const { error: updateError } = await db.from("itsm_changes")
-      .update({ status: "submitted" })
-      .eq("id", change.id)
-      .eq("status", "draft");
-    if (updateError) setError(updateError.message);
-    else {
-      notifySuccess("تم إرسال طلب التغيير للتقييم.");
+    const { data, error: submitError } = await db.rpc("submit_itsm_change_for_approval", {
+      p_change_id: change.id,
+      p_approver_ids: approvalSelection
+    });
+    if (submitError) {
+      setError(submitError.message || "تعذر إرسال طلب التغيير.");
+    } else {
+      setSelectedApprovalChangeId(null);
+      setApprovalSelection([]);
+      notifySuccess(
+        required === 0
+          ? "تم إرسال التغيير القياسي واعتماده وفق مسار التغيير القياسي."
+          : "تم إرسال طلب التغيير إلى مرحلة التقييم وتعيين " + formatNumber(data?.assigned_approvals) + " موافق."
+      );
       await refreshData();
     }
     setBusy(false);
   }
 
-  async function approveChange(approval) {
-    if (!db || !canManage || !session?.user || approval.approver_user_id !== session.user.id) return;
+  async function decideChange(approval, decision) {
+    if (!db || !canManage || !session?.user ||
+        approval.approver_user_id !== session.user.id || approval.decision !== "pending" ||
+        !["approved", "rejected"].includes(decision)) return;
+
     setBusy(true);
     setError("");
     setNotice("");
-    const { error: updateError } = await db.from("itsm_change_approvals")
-      .update({ decision: "approved", decided_at: new Date().toISOString() })
+    const { data: updatedApproval, error: updateError } = await db.from("itsm_change_approvals")
+      .update({ decision, decided_at: new Date().toISOString() })
       .eq("id", approval.id)
-      .eq("decision", "pending");
-    if (updateError) setError(updateError.message);
-    else {
-      notifySuccess("تم تسجيل موافقتك.");
-      await refreshData();
+      .eq("approver_user_id", session.user.id)
+      .eq("decision", "pending")
+      .select("id")
+      .maybeSingle();
+
+    if (updateError || !updatedApproval) {
+      setError(updateError?.message || "تعذر تسجيل القرار؛ ربما تم اتخاذه مسبقاً.");
+      setBusy(false);
+      return;
     }
+
+    let lifecycleError = null;
+    if (decision === "rejected") {
+      const { error: rejectError } = await db.from("itsm_changes")
+        .update({ status: "rejected" })
+        .eq("id", approval.change_id)
+        .eq("status", "assessment");
+      lifecycleError = rejectError;
+    } else {
+      const { data: change, error: changeError } = await db.from("itsm_changes")
+        .select("change_type,risk_level,status")
+        .eq("id", approval.change_id)
+        .maybeSingle();
+      if (changeError) lifecycleError = changeError;
+      else if (change?.status === "assessment") {
+        const required = change.change_type === "standard" ? 0 : change.risk_level === "critical" ? 2 : 1;
+        const { count, error: countError } = await db.from("itsm_change_approvals")
+          .select("id", { count: "exact", head: true })
+          .eq("change_id", approval.change_id)
+          .eq("decision", "approved");
+        if (countError) lifecycleError = countError;
+        else if ((count || 0) >= required) {
+          const { error: approveError } = await db.from("itsm_changes")
+            .update({ status: "approved" })
+            .eq("id", approval.change_id)
+            .eq("status", "assessment");
+          lifecycleError = approveError;
+        }
+      }
+    }
+
+    if (lifecycleError) {
+      setError("تم حفظ قرار الموافقة، لكن تعذر تحديث حالة طلب التغيير: " + lifecycleError.message);
+    } else {
+      notifySuccess(decision === "approved" ? "تم تسجيل موافقتك وتحديث مسار الاعتماد." : "تم رفض طلب التغيير.");
+    }
+    await refreshData();
     setBusy(false);
   }
 
@@ -882,16 +961,90 @@ export default function OperationsPage() {
             <section className="admin-panel">
               {changes.length === 0 ? <EmptyState title="لا توجد طلبات تغيير" detail="أضف طلب تغيير لتوثيق تحديثات الأنظمة والبنية التحتية." /> : (
                 <div className="ops-change-list">
-                  {changes.map((change) => (
-                    <article className="ops-change-card" key={change.id}>
-                      <div className="ops-change-main">
-                        <div className="ops-card-top"><span>{change.change_number}</span><StatusPill value={change.risk_level} /><StatusPill value={change.status} /></div>
-                        <h3>{change.title}</h3><p>{change.description}</p>
-                        <div className="ops-change-meta"><span>{label([["standard","قياسي"],["normal","اعتيادي"],["emergency","طارئ"]], change.change_type)}</span><span>أُنشئ في {formatDate(change.created_at)}</span>{change.planned_start_at && <span>التنفيذ المخطط: {formatDate(change.planned_start_at)}</span>}</div>
-                      </div>
-                      {canManage && change.status === "draft" && <button className="admin-secondary" disabled={busy} onClick={() => submitChange(change)}>إرسال للتقييم</button>}
-                    </article>
-                  ))}
+                  {changes.map((change) => {
+                    const changeApprovals = approvals.filter((item) => item.change_id === change.id);
+                    const required = requiredApproverCount(change);
+                    const pendingForMe = changeApprovals.find((item) =>
+                      item.approver_user_id === session.user.id && item.decision === "pending"
+                    );
+                    const approvedCount = changeApprovals.filter((item) => item.decision === "approved").length;
+                    return (
+                      <article className="ops-change-card" key={change.id}>
+                        <div className="ops-change-main">
+                          <div className="ops-card-top"><span>{change.change_number}</span><StatusPill value={change.risk_level} /><StatusPill value={change.status} /></div>
+                          <h3>{change.title}</h3><p>{change.description}</p>
+                          <div className="ops-change-meta"><span>{label([["standard","قياسي"],["normal","اعتيادي"],["emergency","طارئ"]], change.change_type)}</span><span>أُنشئ في {formatDate(change.created_at)}</span>{change.planned_start_at && <span>التنفيذ المخطط: {formatDate(change.planned_start_at)}</span>}</div>
+                          {(changeApprovals.length > 0 || required === 0) && (
+                            <div className="ops-change-approvals">
+                              <strong>الموافقات: {formatNumber(approvedCount)} / {formatNumber(required)}</strong>
+                              {required === 0 && <span>تغيير قياسي — لا يتطلب موافقة منفصلة.</span>}
+                              {changeApprovals.map((approval) => (
+                                <div className="ops-approval-row" key={approval.id}>
+                                  <span>{approvers.find((item) => item.user_id === approval.approver_user_id)?.display_name || ("مستخدم " + approval.approver_user_id.slice(0, 8))}</span>
+                                  <StatusPill value={approval.decision} />
+                                  {approval.decided_at && <small>{formatDate(approval.decided_at)}</small>}
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                        {canManage && change.status === "draft" && (
+                          <div className="ops-change-controls">
+                            {selectedApprovalChangeId !== change.id ? (
+                              <button className="admin-secondary" disabled={busy} onClick={() => {
+                                setSelectedApprovalChangeId(change.id);
+                                setApprovalSelection(approvers.slice(0, required).map((item) => item.user_id));
+                              }}>إعداد الإرسال والموافقات</button>
+                            ) : (
+                              <form className="ops-approval-editor" onSubmit={(event) => { event.preventDefault(); submitChange(change); }}>
+                                <strong>{required === 0 ? "مسار تغيير قياسي" : "حدد الموافقين المطلوبين (" + formatNumber(required) + ")"}</strong>
+                                {required === 0 ? (
+                                  <p>سيتم اعتماد هذا التغيير تلقائياً وفق استثناء التغييرات القياسية في سياسة ITSM.</p>
+                                ) : approvers.length === 0 ? (
+                                  <p className="ops-approval-warning">لا يوجد مستخدمون لديهم صلاحية support.manage لتعيينهم كموافقين.</p>
+                                ) : (
+                                  <div className="ops-approver-options">
+                                    {approvers.map((person) => (
+                                      <label key={person.user_id}>
+                                        <input type="checkbox" checked={approvalSelection.includes(person.user_id)}
+                                          onChange={(event) => setApprovalSelection((current) =>
+                                            event.target.checked
+                                              ? [...current, person.user_id]
+                                              : current.filter((id) => id !== person.user_id)
+                                          )} />
+                                        <span>{person.display_name}</span>
+                                      </label>
+                                    ))}
+                                  </div>
+                                )}
+                                {required > approvers.length && required > 0 && (
+                                  <p className="ops-approval-warning">هذا التغيير يتطلب {formatNumber(required)} موافقين، والمتاح حالياً {formatNumber(approvers.length)} فقط. أضف مستخدماً آخر بصلاحية support.manage أولاً.</p>
+                                )}
+                                <div className="ops-form-actions">
+                                  <button className="admin-primary" disabled={busy || approvalSelection.length !== required || (required > 0 && approvers.length < required)}>
+                                    {busy ? "جارٍ الإرسال..." : "إرسال للتقييم"}
+                                  </button>
+                                  <button type="button" className="admin-secondary" onClick={() => {
+                                    setSelectedApprovalChangeId(null);
+                                    setApprovalSelection([]);
+                                  }}>إلغاء</button>
+                                </div>
+                              </form>
+                            )}
+                          </div>
+                        )}
+                        {pendingForMe && (
+                          <div className="ops-my-approval">
+                            <strong>هذا الطلب بانتظار قرارك</strong>
+                            <div className="ops-form-actions">
+                              <button className="admin-primary" disabled={busy} onClick={() => decideChange(pendingForMe, "approved")}>اعتماد الطلب</button>
+                              <button className="admin-secondary" disabled={busy} onClick={() => decideChange(pendingForMe, "rejected")}>رفض الطلب</button>
+                            </div>
+                          </div>
+                        )}
+                      </article>
+                    );
+                  })}
                 </div>
               )}
             </section>
