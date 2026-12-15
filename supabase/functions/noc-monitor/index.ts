@@ -140,14 +140,14 @@ Deno.serve(async (request: Request) => {
     return jsonResponse({ error: "The support.manage permission is required." }, 403);
   }
 
-  let requestedLimit = 12;
+  let requestedLimit = 3;
   try {
     const body = await request.json();
     if (body?.limit !== undefined) requestedLimit = Number(body.limit);
   } catch {
     // An empty request body uses the default batch size.
   }
-  const batchLimit = Math.max(1, Math.min(12, Number.isFinite(requestedLimit) ? Math.floor(requestedLimit) : 12));
+  const batchLimit = Math.max(1, Math.min(3, Number.isFinite(requestedLimit) ? Math.floor(requestedLimit) : 3));
   const now = new Date().toISOString();
 
   const serviceClient = createClient(supabaseUrl, serviceRoleKey, {
@@ -182,7 +182,7 @@ Deno.serve(async (request: Request) => {
     try {
       const url = await assertPublicTarget(check.target);
       const controller = new AbortController();
-      const timeoutMs = Math.min(30000, Math.max(1000, Number(check.timeout_seconds || 10) * 1000));
+      const timeoutMs = Math.min(15000, Math.max(1000, Number(check.timeout_seconds || 10) * 1000));
       const timer = setTimeout(() => controller.abort(), timeoutMs);
 
       try {
