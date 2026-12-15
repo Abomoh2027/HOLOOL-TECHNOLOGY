@@ -148,6 +148,7 @@ export default function OperationsPage() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [lastUpdated, setLastUpdated] = useState(null);
+  const [monitorSummary, setMonitorSummary] = useState(null);
   const [showAssetForm, setShowAssetForm] = useState(false);
   const [showCheckForm, setShowCheckForm] = useState(false);
   const [showChangeForm, setShowChangeForm] = useState(false);
@@ -297,6 +298,28 @@ export default function OperationsPage() {
       .subscribe();
     return () => { db.removeChannel(channel); };
   }, [db, session?.user?.id, canRead, refreshData]);
+
+  async function runMonitorCycle() {
+    if (!db || !canManage || busy) return;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    setMonitorSummary(null);
+    const { data, error: invokeError } = await db.functions.invoke("noc-monitor", { body: { limit: 3 } });
+    if (invokeError) {
+      setError(invokeError.message || "تعذر تشغيل دورة المراقبة.");
+    } else {
+      setMonitorSummary(data || null);
+      notifySuccess(
+        "اكتملت دورة الفحص: " + formatNumber(data?.checked) +
+        " فحص، " + formatNumber(data?.succeeded) + " ناجح، " +
+        formatNumber(data?.failed) + " متعثر، " +
+        formatNumber(data?.blocked) + " محظور لأسباب أمنية."
+      );
+      await refreshData();
+    }
+    setBusy(false);
+  }
 
   async function signIn(event) {
     event.preventDefault();
@@ -617,6 +640,7 @@ export default function OperationsPage() {
           <div><span className="admin-kicker">IT SERVICE OPERATIONS</span><h1>مركز العمليات التقنية</h1><p>مراقبة الخدمات وإدارة الحوادث والأصول والتغييرات التقنية من مكان واحد.</p></div>
           <div className="ops-heading-actions">
             <span className="ops-live"><i /> تحديثات لحظية</span>
+            {canManage && <button className="admin-primary" onClick={runMonitorCycle} disabled={busy}>{busy ? "جارٍ الفحص..." : "▶ تشغيل دورة الفحص"}</button>}
             <button className="admin-secondary" onClick={() => refreshData()} disabled={loading}>{loading ? "جارٍ التحديث..." : "↻ تحديث البيانات"}</button>
           </div>
         </div>
@@ -711,7 +735,7 @@ export default function OperationsPage() {
 
             {showCheckForm && canManage && (
               <section className="admin-panel ops-form-panel">
-                <div className="panel-title"><div><h2>إعداد فحص HTTP جديد</h2><p>يُنشئ تعريف الفحص؛ تنفيذ القياس يتطلب عامل المراقبة.</p></div><button className="ops-close" onClick={() => setShowCheckForm(false)}>×</button></div>
+                <div className="panel-title"><div><h2>إعداد فحص HTTP جديد</h2><p>يتم فحص الوجهات العامة فقط، مع حظر العناوين الخاصة والتحويلات.</p></div><button className="ops-close" onClick={() => setShowCheckForm(false)}>×</button></div>
                 {assets.length === 0 ? <EmptyState title="لا توجد أصول تقنية" detail="سجّل خادماً أو تطبيقاً في قسم الأصول التقنية أولاً." /> : (
                   <form className="ops-form-grid" onSubmit={createCheck}>
                     <label>الأصل التقني<select required value={checkForm.configuration_item_id} onChange={(event) => setCheckForm({ ...checkForm, configuration_item_id: event.target.value })}><option value="">اختر الأصل</option>{assets.map((asset) => <option key={asset.id} value={asset.id}>{asset.ci_number} — {asset.name}</option>)}</select></label>
