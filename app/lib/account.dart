@@ -263,7 +263,7 @@ class _CustomerDashboardState extends State<_CustomerDashboard> {
           .select('id, code, name_ar, name_en, status, progress, due_at, milestones, updates')
           .order('updated_at', ascending: false).limit(30),
       client.from('quotes')
-          .select('id, quote_number, status, current_version, customer_user_id, sent_at, accepted_at, rejected_at, created_at')
+          .select('id, quote_number, status, current_version, customer_user_id, organization_id, sent_at, accepted_at, rejected_at, created_at')
           .order('created_at', ascending: false).limit(30),
       client.from('invoices')
           .select('id, invoice_number, status, invoice_date, due_date, currency_code, total_amount, amount_paid, balance_due')
@@ -287,6 +287,10 @@ class _CustomerDashboardState extends State<_CustomerDashboard> {
       client.from('files_metadata')
           .select('id, bucket_id, object_name, original_file_name, mime_type, byte_size, created_at')
           .order('created_at', ascending: false).limit(40),
+      client.from('organization_memberships')
+          .select('organization_id')
+          .eq('user_id', userId)
+          .eq('status', 'active'),
     ]);
     final quotes = (results[2] as List).whereType<Map>().toList();
     final projects = (results[1] as List).whereType<Map>().toList();
@@ -327,6 +331,11 @@ class _CustomerDashboardState extends State<_CustomerDashboard> {
       'requests': results[7] as List,
       'payments': results[8] as List,
       'documents': results[9] as List,
+      'organizationIds': (results[10] as List)
+          .whereType<Map>()
+          .map((row) => row['organization_id']?.toString() ?? '')
+          .where((id) => id.isNotEmpty)
+          .toSet(),
       'quoteVersions': extras[0] as List,
       'tasks': extras[1] as List,
       'ticketMessages': extras[2] as List,
@@ -404,8 +413,14 @@ class _CustomerDashboardState extends State<_CustomerDashboard> {
   }
 
   Future<void> _respondToQuote(Map<String, dynamic> quote,
-      Map<String, dynamic> version, String decision) async {
-    if (quote['customer_user_id']?.toString() != widget.user.id) return;
+      Map<String, dynamic> version, String decision,
+      Set<String> activeOrganizationIds) async {
+    if (!canCustomerRespondToQuote(
+      userId: widget.user.id,
+      customerUserId: quote['customer_user_id']?.toString(),
+      organizationId: quote['organization_id']?.toString(),
+      activeOrganizationIds: activeOrganizationIds,
+    )) return;
     final controller = TextEditingController();
     final comment = await showDialog<String>(
       context: context,
@@ -813,6 +828,8 @@ class _CustomerDashboardState extends State<_CustomerDashboard> {
         final quotes = data['quotes'] as List;
         final quoteRequests = data['requests'] as List;
         final quoteVersions = data['quoteVersions'] as List;
+        final activeOrganizationIds =
+            (data['organizationIds'] as Set<String>?) ?? <String>{};
         final projectTasks = data['tasks'] as List;
         final payments = data['payments'] as List;
         final invoices = data['invoices'] as List;
@@ -876,7 +893,12 @@ class _CustomerDashboardState extends State<_CustomerDashboard> {
                 final total = current == null ? '' :
                     '${current['currency_code'] ?? ''} ${current['total_amount'] ?? 0} · ${t('accountValidUntil')}: ${current['valid_until'] ?? '—'}';
                 final canRespond = current != null &&
-                    row['customer_user_id']?.toString() == widget.user.id &&
+                    canCustomerRespondToQuote(
+                      userId: widget.user.id,
+                      customerUserId: row['customer_user_id']?.toString(),
+                      organizationId: row['organization_id']?.toString(),
+                      activeOrganizationIds: activeOrganizationIds,
+                    ) &&
                     row['status'] == 'sent' && current['status'] == 'sent';
                 return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   _simpleTile(row['quote_number']?.toString() ?? '',
@@ -885,17 +907,17 @@ class _CustomerDashboardState extends State<_CustomerDashboard> {
                   if (canRespond)
                     Wrap(spacing: 4, runSpacing: 4, children: [
                       TextButton.icon(
-                        onPressed: () => _respondToQuote(Map<String, dynamic>.from(row), current!, 'accepted'),
+                        onPressed: () => _respondToQuote(Map<String, dynamic>.from(row), current!, 'accepted', activeOrganizationIds),
                         icon: const Icon(Icons.check_circle_outline_rounded, size: 16),
                         label: Text(t('accountAcceptQuote')),
                       ),
                       TextButton.icon(
-                        onPressed: () => _respondToQuote(Map<String, dynamic>.from(row), current!, 'revision_requested'),
+                        onPressed: () => _respondToQuote(Map<String, dynamic>.from(row), current!, 'revision_requested', activeOrganizationIds),
                         icon: const Icon(Icons.edit_note_rounded, size: 16),
                         label: Text(t('accountRequestRevision')),
                       ),
                       TextButton.icon(
-                        onPressed: () => _respondToQuote(Map<String, dynamic>.from(row), current!, 'rejected'),
+                        onPressed: () => _respondToQuote(Map<String, dynamic>.from(row), current!, 'rejected', activeOrganizationIds),
                         icon: const Icon(Icons.cancel_outlined, size: 16),
                         label: Text(t('accountRejectQuote')),
                       ),
