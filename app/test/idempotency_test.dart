@@ -14,4 +14,33 @@ void main() {
       )),
     );
   });
+  test('quote response is allowed for the owning user or an active organization member', () {
+    expect(
+      canCustomerRespondToQuote(
+        userId: 'user-a',
+        customerUserId: 'user-a',
+        organizationId: null,
+        activeOrganizationIds: {},
+      ),
+      isTrue,
+    );
+    expect(
+      canCustomerRespondToQuote(
+        userId: 'user-a',
+        customerUserId: null,
+        organizationId: 'org-a',
+        activeOrganizationIds: {'org-a'},
+      ),
+      isTrue,
+    );
+    expect(
+      canCustomerRespondToQuote(
+        userId: 'user-a',
+        customerUserId: null,
+        organizationId: 'org-a',
+        activeOrganizationIds: {},
+      ),
+      isFalse,
+    );
+  });
 }
