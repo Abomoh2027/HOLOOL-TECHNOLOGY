@@ -19,7 +19,7 @@ type ResolvedMonitorTarget = {
 
 async function assertPublicTarget(target: string): Promise<ResolvedMonitorTarget> {
   const url = parsePublicMonitorTarget(target);
-  const hostname = url.hostname.toLowerCase().replace(/^\\[|\\]$/g, "").replace(/\\.$/, "");
+  const hostname = url.hostname.toLowerCase().replace(/^\[|\]$/g, "").replace(/\\.$/, "");
 
   if (/^[0-9.]+$/.test(hostname) || hostname.includes(":")) {
     return { url, addresses: [hostname] };
