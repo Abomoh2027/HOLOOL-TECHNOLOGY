@@ -88,3 +88,4 @@ This index mirrors the applied migration entries reported by the live Supabase p
 | `20261215193519` | `complete_itsm_change_approval_workflow` |
 | `20261215193731` | `secure_atomic_itsm_change_approval_decisions` |
 | `20261215194001` | `enable_realtime_for_itsm_change_approvals` |
+| `20261215202144` | `enable_realtime_for_incident_postmortems` |
