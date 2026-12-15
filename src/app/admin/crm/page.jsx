@@ -409,7 +409,7 @@ export default function CrmPage() {
     <main className="admin-shell crm-shell">
       <header className="admin-topbar">
         <a className="login-brand" href="/"><span className="brand-mark">ح</span><span><strong>حُلول للتقنية</strong><small>إدارة العملاء والمبيعات</small></span></a>
-        <div className="admin-user"><span>{session.user.email}</span><a href="/admin">إعدادات الإدارة</a><button onClick={signOut}>تسجيل الخروج</button></div>
+        <div className="admin-user"><span>{session.user.email}</span><a href="/admin/operations">مركز العمليات</a><a href="/admin">إعدادات الإدارة</a><button onClick={signOut}>تسجيل الخروج</button></div>
       </header>
 
       <div className="admin-container">
