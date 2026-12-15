@@ -504,8 +504,8 @@ export default function OperationsPage() {
       change_type: changeForm.change_type,
       risk_level: changeForm.risk_level,
       status: "draft",
-      planned_start_at: changeForm.planned_start_at || null,
-      planned_end_at: changeForm.planned_end_at || null,
+      planned_start_at: changeForm.planned_start_at ? new Date(changeForm.planned_start_at).toISOString() : null,
+      planned_end_at: changeForm.planned_end_at ? new Date(changeForm.planned_end_at).toISOString() : null,
       implementation_plan: changeForm.implementation_plan.trim(),
       rollback_plan: changeForm.rollback_plan.trim(),
       impact_analysis: changeForm.impact_analysis.trim() || null,
@@ -647,6 +647,7 @@ export default function OperationsPage() {
 
         {notice && <p className="admin-alert success">{notice}</p>}
         {error && <p className="admin-alert error">{error}</p>}
+        {monitorSummary && <div className="ops-run-summary"><strong>نتائج آخر دورة فحص</strong><span>{formatNumber(monitorSummary.checked)} فحص</span><span>{formatNumber(monitorSummary.succeeded)} ناجح</span><span>{formatNumber(monitorSummary.failed)} متعثر</span><span>{formatNumber(monitorSummary.blocked)} محظور أمنياً</span></div>}
 
         <div className="ops-tabbar" role="tablist" aria-label="أقسام مركز العمليات">
           {tabs.map(([key, title, icon]) => (
