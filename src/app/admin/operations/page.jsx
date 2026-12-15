@@ -955,9 +955,11 @@ export default function OperationsPage() {
                   {changes.map((change) => {
                     const changeApprovals = approvals.filter((item) => item.change_id === change.id);
                     const required = requiredApproverCount(change);
-                    const pendingForMe = changeApprovals.find((item) =>
-                      item.approver_user_id === session.user.id && item.decision === "pending"
-                    );
+                    const pendingForMe = change.status === "assessment"
+                      ? changeApprovals.find((item) =>
+                          item.approver_user_id === session.user.id && item.decision === "pending"
+                        )
+                      : null;
                     const approvedCount = changeApprovals.filter((item) => item.decision === "approved").length;
                     return (
                       <article className="ops-change-card" key={change.id}>
