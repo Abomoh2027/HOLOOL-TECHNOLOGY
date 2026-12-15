@@ -2,9 +2,7 @@
 
 Project: `uuazlovjwocemtbdmfzb`
 
-This index mirrors the 70 applied migration entries reported by the live Supabase project. Each entry has a corresponding SQL file in `supabase/migrations/` named `<version>_<name>.sql`.
-
-The SQL files were exported from the migration statement records retained in the project's `supabase_migrations.schema_migrations` table. Preserve their lexical order by version when recreating a fresh database. Review the SQL and configure secrets separately before running migrations against any other project.
+This index mirrors the applied migration entries reported by the live Supabase project. The three ITSM change-approval migrations introduced in this branch are tracked under `supabase/migrations/`. Some earlier historical migration SQL files are not currently present in this repository, so this index alone is not a complete fresh-database bootstrap. Recover and review those source migrations before replaying the full history in another project. Preserve migration order by version and configure secrets separately.
 
 | `20261203195130` | `restrict_rls_auto_enable_execution` |
 | `20261203195324` | `holool_foundation_identity_catalog_sales` |
@@ -76,3 +74,22 @@ The SQL files were exported from the migration statement records retained in the
 | `20261207223431` | `require_auth_for_coupon_lookup_and_remove_public_definer_offer_rpcs` |
 | `20261208130750` | `deduplicate_active_service_categories_and_enforce_contact_channels` |
 | `20261208130951` | `add_rls_safe_catalog_and_contact_read_models` |
+| `20261212214130` | `harden_legacy_public_intake_rpcs_and_helper_search_paths` |
+| `20261212220410` | `grant_safe_order_columns_for_customer_mobile_access` |
+| `20261213162109` | `harden_function_search_paths_and_deduplicate_indexes` |
+| `20261214202447` | `mobile_customer_portal_idempotency_and_realtime` |
+| `20261214203449` | `preserve_customer_signup_language` |
+| `20261215185900` | `add_enterprise_itsm_incident_problem_change_management` |
+| `20261215185911` | `refine_itsm_problem_incident_access_policies` |
+| `20261215191739` | `add_cmdb_noc_monitoring_licenses_and_maintenance_windows` |
+| `20261215191814` | `harden_cmdb_noc_policies_and_live_dashboard` |
+| `20261215191947` | `automate_monitoring_incidents_and_enforce_change_approvals` |
+| `20261215192105` | `add_incident_postmortems_and_followup_actions` |
+| `20261215193519` | `complete_itsm_change_approval_workflow` |
+| `20261215193731` | `secure_atomic_itsm_change_approval_decisions` |
+| `20261215194001` | `enable_realtime_for_itsm_change_approvals` |
+| `20261215202144` | `enable_realtime_for_incident_postmortems` |
+| `20261215202958` | `require_organization_scope_for_monitoring` |
+| `20261215221411` | `schedule_noc_monitor_with_vault_token` |
+| `20261215221656` | `keep_jwt_verification_for_scheduled_noc` |
+| `20261215233613` | `enforce_minimum_noc_check_interval` |
