@@ -566,7 +566,7 @@ export default function OperationsPage() {
       setApprovalSelection([]);
       notifySuccess(
         required === 0
-          ? "تم إرسال التغيير القياسي واعتماده وفق مسار التغيير القياسي."
+          ? "تم إرسال التغيير القياسي إلى التقييم؛ لا يحتاج موافقة منفصلة."
           : "تم إرسال طلب التغيير إلى مرحلة التقييم وتعيين " + formatNumber(data?.assigned_approvals) + " موافق."
       );
       await refreshData();
@@ -582,54 +582,45 @@ export default function OperationsPage() {
     setBusy(true);
     setError("");
     setNotice("");
-    const { data: updatedApproval, error: updateError } = await db.from("itsm_change_approvals")
-      .update({ decision, decided_at: new Date().toISOString() })
-      .eq("id", approval.id)
-      .eq("approver_user_id", session.user.id)
-      .eq("decision", "pending")
+    const { data, error: decisionError } = await db.rpc("decide_itsm_change_approval", {
+      p_approval_id: approval.id,
+      p_decision: decision,
+      p_comments: null
+    });
+
+    if (decisionError) {
+      setError(decisionError.message || "تعذر تسجيل قرار الموافقة.");
+    } else {
+      notifySuccess(
+        decision === "approved"
+          ? (data?.status === "approved"
+            ? "اكتملت الموافقات وتم اعتماد طلب التغيير."
+            : "تم تسجيل موافقتك، وما زال الطلب بانتظار بقية الموافقين.")
+          : "تم رفض طلب التغيير."
+      );
+    }
+    await refreshData();
+    setBusy(false);
+  }
+
+  async function approveStandardChange(change) {
+    if (!db || !canManage || !change || change.change_type !== "standard" ||
+        change.status !== "assessment") return;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    const { data, error: updateError } = await db.from("itsm_changes")
+      .update({ status: "approved" })
+      .eq("id", change.id)
+      .eq("change_type", "standard")
+      .eq("status", "assessment")
       .select("id")
       .maybeSingle();
 
-    if (updateError || !updatedApproval) {
-      setError(updateError?.message || "تعذر تسجيل القرار؛ ربما تم اتخاذه مسبقاً.");
-      setBusy(false);
-      return;
-    }
-
-    let lifecycleError = null;
-    if (decision === "rejected") {
-      const { error: rejectError } = await db.from("itsm_changes")
-        .update({ status: "rejected" })
-        .eq("id", approval.change_id)
-        .eq("status", "assessment");
-      lifecycleError = rejectError;
+    if (updateError || !data) {
+      setError(updateError?.message || "تعذر اعتماد التغيير القياسي؛ تحقق من حالته الحالية.");
     } else {
-      const { data: change, error: changeError } = await db.from("itsm_changes")
-        .select("change_type,risk_level,status")
-        .eq("id", approval.change_id)
-        .maybeSingle();
-      if (changeError) lifecycleError = changeError;
-      else if (change?.status === "assessment") {
-        const required = change.change_type === "standard" ? 0 : change.risk_level === "critical" ? 2 : 1;
-        const { count, error: countError } = await db.from("itsm_change_approvals")
-          .select("id", { count: "exact", head: true })
-          .eq("change_id", approval.change_id)
-          .eq("decision", "approved");
-        if (countError) lifecycleError = countError;
-        else if ((count || 0) >= required) {
-          const { error: approveError } = await db.from("itsm_changes")
-            .update({ status: "approved" })
-            .eq("id", approval.change_id)
-            .eq("status", "assessment");
-          lifecycleError = approveError;
-        }
-      }
-    }
-
-    if (lifecycleError) {
-      setError("تم حفظ قرار الموافقة، لكن تعذر تحديث حالة طلب التغيير: " + lifecycleError.message);
-    } else {
-      notifySuccess(decision === "approved" ? "تم تسجيل موافقتك وتحديث مسار الاعتماد." : "تم رفض طلب التغيير.");
+      notifySuccess("تم اعتماد التغيير القياسي.");
     }
     await refreshData();
     setBusy(false);
@@ -999,7 +990,7 @@ export default function OperationsPage() {
                               <form className="ops-approval-editor" onSubmit={(event) => { event.preventDefault(); submitChange(change); }}>
                                 <strong>{required === 0 ? "مسار تغيير قياسي" : "حدد الموافقين المطلوبين (" + formatNumber(required) + ")"}</strong>
                                 {required === 0 ? (
-                                  <p>سيتم اعتماد هذا التغيير تلقائياً وفق استثناء التغييرات القياسية في سياسة ITSM.</p>
+                                  <p>التغيير القياسي لا يحتاج موافقة منفصلة؛ يمكن لمسؤول العمليات اعتماده بعد التقييم.</p>
                                 ) : approvers.length === 0 ? (
                                   <p className="ops-approval-warning">لا يوجد مستخدمون لديهم صلاحية support.manage لتعيينهم كموافقين.</p>
                                 ) : (
@@ -1031,6 +1022,14 @@ export default function OperationsPage() {
                                 </div>
                               </form>
                             )}
+                          </div>
+                        )}
+                        {canManage && change.change_type === "standard" && change.status === "assessment" && (
+                          <div className="ops-my-approval">
+                            <strong>تغيير قياسي — لا يتطلب موافقات منفصلة</strong>
+                            <div className="ops-form-actions">
+                              <button className="admin-primary" disabled={busy} onClick={() => approveStandardChange(change)}>اعتماد التغيير القياسي</button>
+                            </div>
                           </div>
                         )}
                         {pendingForMe && (
