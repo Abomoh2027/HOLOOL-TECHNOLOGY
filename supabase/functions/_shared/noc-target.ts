@@ -15,7 +15,7 @@ export function isPrivateIPv4(address: string): boolean {
 }
 
 export function isPublicIPv6(address: string): boolean {
-  const value = address.toLowerCase().replace(/^\\[|\\]$/g, "");
+  const value = address.toLowerCase().replace(/^\[|\]$/g, "");
   if (value.includes(".")) return false;
 
   const halves = value.split("::");
@@ -49,7 +49,7 @@ export function isPublicIPv6(address: string): boolean {
 }
 
 export function isPublicAddress(address: string): boolean {
-  const value = address.replace(/^\\[|\\]$/g, "");
+  const value = address.replace(/^\[|\]$/g, "");
   return value.includes(":") ? isPublicIPv6(value) : !isPrivateIPv4(value);
 }
 
@@ -65,7 +65,7 @@ export function parsePublicMonitorTarget(target: string): URL {
     throw new Error("INVALID_TARGET");
   }
 
-  const hostname = url.hostname.toLowerCase().replace(/^\\[|\\]$/g, "").replace(/\\.$/, "");
+  const hostname = url.hostname.toLowerCase().replace(/^\[|\]$/g, "").replace(/\\.$/, "");
   if (
     !hostname ||
     hostname === "localhost" ||
