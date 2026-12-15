@@ -228,7 +228,7 @@ export default function AdminPage() {
       <div className="admin-container">
         <div className="admin-heading">
           <div><span className="admin-kicker">CONTROL CENTER</span><h1>لوحة الإدارة</h1><p>إدارة سجلات العرض التجريبية وبيانات هوية الشركة.</p></div>
-          <div className="admin-heading-actions"><a href="/admin/crm" className="admin-view-site">العملاء والمبيعات ↗</a><a href="/" className="admin-view-site">عرض الموقع ↗</a></div>
+          <div className="admin-heading-actions"><a href="/admin/operations" className="admin-view-site">مركز العمليات ↗</a><a href="/admin/crm" className="admin-view-site">العملاء والمبيعات ↗</a><a href="/" className="admin-view-site">عرض الموقع ↗</a></div>
         </div>
         {!allowed ? (
           <div className="admin-panel"><h2>لا توجد صلاحية إدارية</h2><p>يتطلب هذا القسم صلاحية <code>settings.manage</code> حتى يتم عرض البيانات أو تعديلها.</p>{error && <p className="admin-alert error">{error}</p>}</div>
