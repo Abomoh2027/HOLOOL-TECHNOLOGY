@@ -1,0 +1,74 @@
+name: Android App CI
+
+on:
+  pull_request:
+    paths:
+      - 'app/**'
+      - '.github/workflows/android-app-ci.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'app/**'
+      - '.github/workflows/android-app-ci.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  validate-android:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Generate Android platform files
+        working-directory: app
+        run: bash scripts/bootstrap_android.sh
+
+      - name: Resolve dependencies
+        working-directory: app
+        run: flutter pub get
+
+      - name: Analyze
+        working-directory: app
+        run: flutter analyze
+
+      - name: Test
+        working-directory: app
+        env:
+          SUPABASE_URL: https://uuazlovjwocemtbdmfzb.supabase.co
+          SUPABASE_PUBLISHABLE_KEY: sb_publishable_S3Z5ku608xIp8OlIriFPXA_iOsvUjLp
+        run: |
+          flutter test \
+            --dart-define=SUPABASE_URL="${SUPABASE_URL}" \
+            --dart-define=SUPABASE_PUBLISHABLE_KEY="${SUPABASE_PUBLISHABLE_KEY}"
+
+      - name: Build debug APK
+        working-directory: app
+        env:
+          SUPABASE_URL: https://uuazlovjwocemtbdmfzb.supabase.co
+          SUPABASE_PUBLISHABLE_KEY: sb_publishable_S3Z5ku608xIp8OlIriFPXA_iOsvUjLp
+        run: |
+          flutter build apk --debug \
+            --dart-define=SUPABASE_URL="${SUPABASE_URL}" \
+            --dart-define=SUPABASE_PUBLISHABLE_KEY="${SUPABASE_PUBLISHABLE_KEY}"
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: holool-android-debug-apk
+          path: app/build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
