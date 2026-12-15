@@ -92,3 +92,4 @@ This index mirrors the applied migration entries reported by the live Supabase p
 | `20261215202958` | `require_organization_scope_for_monitoring` |
 | `20261215221411` | `schedule_noc_monitor_with_vault_token` |
 | `20261215221656` | `keep_jwt_verification_for_scheduled_noc` |
+| `20261215233613` | `enforce_minimum_noc_check_interval` |
