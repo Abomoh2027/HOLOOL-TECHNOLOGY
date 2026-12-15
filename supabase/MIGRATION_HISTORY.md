@@ -2,7 +2,7 @@
 
 Project: `uuazlovjwocemtbdmfzb`
 
-This index mirrors the 83 applied migration entries reported by the live Supabase project. Each entry has a corresponding SQL file in `supabase/migrations/` named `<version>_<name>.sql`.
+This index mirrors the 84 applied migration entries reported by the live Supabase project. Each entry has a corresponding SQL file in `supabase/migrations/` named `<version>_<name>.sql`.
 
 The SQL files were exported from the migration statement records retained in the project's `supabase_migrations.schema_migrations` table. Preserve their lexical order by version when recreating a fresh database. Review the SQL and configure secrets separately before running migrations against any other project.
 
@@ -89,3 +89,4 @@ The SQL files were exported from the migration statement records retained in the
 | `20261215192105` | `add_incident_postmortems_and_followup_actions` |
 | `20261215193519` | `complete_itsm_change_approval_workflow` |
 | `20261215193731` | `secure_atomic_itsm_change_approval_decisions` |
+| `20261215194001` | `enable_realtime_for_itsm_change_approvals` |
