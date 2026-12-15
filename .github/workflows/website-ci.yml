@@ -8,7 +8,7 @@ on:
       - "supabase/**"
       - ".github/workflows/website-ci.yml"
   push:
-    branches: [main]
+    branches: [main, "feat/**"]
     paths:
       - "src/**"
       - "supabase/**"
