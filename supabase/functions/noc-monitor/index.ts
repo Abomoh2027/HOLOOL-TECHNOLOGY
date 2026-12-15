@@ -167,15 +167,16 @@ async function requestPinnedHttpStatus(target: ResolvedMonitorTarget, timeoutMs:
     for (const address of addresses) {
       try {
         const dialHost = address.includes(":") ? "[" + address + "]" : address;
-        connection = await Deno.connect({
+        const tcpConnection = await Deno.connect({
           hostname: dialHost,
           port,
           transport: "tcp",
           signal: controller.signal
         });
+        connection = tcpConnection;
 
         if (url.protocol === "https:") {
-          connection = await Deno.startTls(connection, {
+          connection = await Deno.startTls(tcpConnection, {
             hostname: tlsHostname,
             alpnProtocols: ["http/1.1"]
           });
