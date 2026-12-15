@@ -25,7 +25,7 @@ function isPrivateIPv4(address: string) {
 }
 
 function isPublicIPv6(address: string) {
-  const value = address.toLowerCase().replace(/^\\[|\\]$/g, "");
+  const value = address.toLowerCase().replace(/^\[|\]$/g, "");
   if (value.includes(".")) return false;
 
   const halves = value.split("::");
@@ -56,7 +56,7 @@ function isPublicIPv6(address: string) {
 }
 
 function isPublicAddress(address: string) {
-  const value = address.replace(/^\\[|\\]$/g, "");
+  const value = address.replace(/^\[|\]$/g, "");
   return value.includes(":") ? isPublicIPv6(value) : !isPrivateIPv4(value);
 }
 
@@ -77,7 +77,7 @@ async function assertPublicTarget(target: string): Promise<ResolvedMonitorTarget
     throw new Error("INVALID_TARGET");
   }
 
-  const hostname = url.hostname.toLowerCase().replace(/^\\[|\\]$/g, "").replace(/\\.$/, "");
+  const hostname = url.hostname.toLowerCase().replace(/^\[|\]$/g, "").replace(/\.$/, "");
   if (!hostname || hostname === "localhost" ||
       hostname.endsWith(".localhost") || hostname.endsWith(".local") ||
       hostname.endsWith(".internal") || hostname.endsWith(".test") ||
@@ -133,9 +133,9 @@ async function readHttpStatus(connection: Deno.Conn): Promise<number> {
     const count = await connection.read(buffer);
     if (count === null) break;
     responseLine += decoder.decode(buffer.subarray(0, count), { stream: true });
-    const lineEnd = responseLine.indexOf("\\r\\n");
+    const lineEnd = responseLine.indexOf("\r\n");
     if (lineEnd >= 0) {
-      const match = responseLine.slice(0, lineEnd).match(/^HTTP\\/1\\.[01] (\\d{3})(?:\\s|$)/);
+      const match = responseLine.slice(0, lineEnd).match(/^HTTP\/1\.[01] (\d{3})(?:\s|$)/);
       if (!match) throw new Error("NETWORK_ERROR");
       return Number(match[1]);
     }
@@ -146,14 +146,14 @@ async function readHttpStatus(connection: Deno.Conn): Promise<number> {
 async function requestPinnedHttpStatus(target: ResolvedMonitorTarget, timeoutMs: number): Promise<number> {
   const { url, addresses } = target;
   const port = Number(url.port || (url.protocol === "https:" ? 443 : 80));
-  const tlsHostname = url.hostname.replace(/^\\[|\\]$/g, "");
+  const tlsHostname = url.hostname.replace(/^\[|\]$/g, "");
   const requestTarget = (url.pathname || "/") + url.search;
   const request = new TextEncoder().encode(
-    "GET " + requestTarget + " HTTP/1.1\\r\\n" +
-    "Host: " + url.host + "\\r\\n" +
-    "Accept: text/html,application/json;q=0.9,*/*;q=0.8\\r\\n" +
-    "User-Agent: HOLOOL-NOC/1.0\\r\\n" +
-    "Connection: close\\r\\n\\r\\n"
+    "GET " + requestTarget + " HTTP/1.1\r\n" +
+    "Host: " + url.host + "\r\n" +
+    "Accept: text/html,application/json;q=0.9,*/*;q=0.8\r\n" +
+    "User-Agent: HOLOOL-NOC/1.0\r\n" +
+    "Connection: close\r\n\r\n"
   );
 
   const controller = new AbortController();
@@ -303,7 +303,7 @@ Deno.serve(async (request: Request) => {
         blocked += 1;
       } else if (message === "DNS_LOOKUP_FAILED") {
         errorCode = "DNS_LOOKUP_FAILED";
-      } else if (message.toLowerCase().includes("abort") || message.toLowerCase().includes("timed out")) {
+      } else if (message === "TIMEOUT" || message.toLowerCase().includes("abort") || message.toLowerCase().includes("timed out")) {
         errorCode = "TIMEOUT";
       } else {
         errorCode = "NETWORK_ERROR";
