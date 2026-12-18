@@ -1,6 +1,8 @@
 import React from "react";
 import {
   ActivityIndicator,
+  Animated,
+  DimensionValue,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -11,6 +13,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
+import * as Haptics from "expo-haptics";
 import { C, R } from "../constants/theme";
 
 export function Screen({ children, scroll = false, contentStyle, edges = ["top"] }: {
@@ -48,7 +51,7 @@ export function TopBar({ title, subtitle, right, back }: {
       </View>
       <View style={styles.topActions}>
         {back ? (
-          <Pressable onPress={back} hitSlop={12} style={styles.iconButton}>
+          <Pressable onPress={back} hitSlop={12} style={styles.iconButton} accessibilityRole="button" accessibilityLabel="رجوع">
             <Ionicons name="arrow-forward" size={20} color={C.text} />
           </Pressable>
         ) : null}
@@ -62,7 +65,7 @@ export function Card({ children, style, onPress }: {
   children: React.ReactNode; style?: any; onPress?: () => void;
 }) {
   const content = <View style={[styles.card, style]}>{children}</View>;
-  return onPress ? <Pressable onPress={onPress} style={({ pressed }) => pressed ? { opacity: 0.88 } : null}>{content}</Pressable> : content;
+  return onPress ? <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => pressed ? { opacity: 0.88 } : null}>{content}</Pressable> : content;
 }
 
 export function Button({ title, onPress, variant = "primary", loading = false, disabled = false, icon, style }: {
@@ -82,10 +85,20 @@ export function Button({ title, onPress, variant = "primary", loading = false, d
         ? { backgroundColor: C.surfaceRaised, color: C.text, borderColor: C.border }
         : { backgroundColor: "transparent", color: C.primary, borderColor: "transparent" };
 
+  const handlePress = () => {
+    // Light tactile feedback; never block the action if haptics are unavailable.
+    try { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); } catch {}
+    onPress?.();
+  };
+
   return (
     <Pressable
-      onPress={onPress}
+      onPress={handlePress}
       disabled={disabled || loading}
+      accessibilityRole="button"
+      accessibilityLabel={title}
+      accessibilityState={{ disabled: disabled || loading, busy: loading }}
+      android_ripple={{ color: "rgba(255,255,255,0.12)" }}
       style={({ pressed }) => [
         styles.button,
         { backgroundColor: colors.backgroundColor, borderColor: colors.borderColor },
@@ -121,6 +134,7 @@ export function Field({ label, hint, multiline, style, ...props }: TextInputProp
         selectionColor={C.primary}
         textAlign="right"
         multiline={multiline}
+        accessibilityLabel={label}
         style={[styles.input, multiline && styles.textArea, style]}
         {...props}
       />
@@ -138,7 +152,7 @@ export function SectionTitle({ title, action, onAction, subtitle }: {
         <Text style={styles.sectionHeading}>{title}</Text>
         {subtitle ? <Text style={styles.sectionSub}>{subtitle}</Text> : null}
       </View>
-      {action ? <Pressable onPress={onAction}><Text style={styles.sectionAction}>{action}</Text></Pressable> : null}
+      {action ? <Pressable onPress={onAction} accessibilityRole="button"><Text style={styles.sectionAction}>{action}</Text></Pressable> : null}
     </View>
   );
 }
@@ -162,12 +176,12 @@ export function EmptyState({ icon = "file-tray-outline", title, subtitle, action
 }
 
 export function LoadingState({ label = "جارٍ التحميل..." }: { label?: string }) {
-  return <View style={styles.loading}><ActivityIndicator color={C.primary} size="large" /><Text style={styles.loadingText}>{label}</Text></View>;
+  return <View style={styles.loading} accessibilityRole="progressbar" accessibilityLabel={label}><ActivityIndicator color={C.primary} size="large" /><Text style={styles.loadingText}>{label}</Text></View>;
 }
 
 export function ErrorBox({ message, onRetry }: { message: string; onRetry?: () => void }) {
   return (
-    <View style={styles.errorBox}>
+    <View style={styles.errorBox} accessibilityRole="alert" accessibilityLiveRegion="polite">
       <Ionicons name="alert-circle-outline" size={19} color={C.danger} />
       <Text style={styles.errorText}>{message}</Text>
       {onRetry ? <Pressable onPress={onRetry}><Text style={styles.retryText}>إعادة المحاولة</Text></Pressable> : null}
@@ -181,6 +195,27 @@ export function BrandMark({ size = 42 }: { size?: number }) {
       <Text style={[styles.brandLetter, { fontSize: size * 0.52 }]}>ح</Text>
       <View style={[styles.brandDot, { width: size * 0.08, height: size * 0.08, right: size * 0.19, top: size * 0.17 }]} />
     </View>
+  );
+}
+
+export function Skeleton({ height = 16, width = "100%", radius = 10, style }: {
+  height?: number; width?: DimensionValue; radius?: number; style?: any;
+}) {
+  const opacity = React.useRef(new Animated.Value(0.45)).current;
+  React.useEffect(() => {
+    const loop = Animated.loop(Animated.sequence([
+      Animated.timing(opacity, { toValue: 1, duration: 700, useNativeDriver: true }),
+      Animated.timing(opacity, { toValue: 0.45, duration: 700, useNativeDriver: true })
+    ]));
+    loop.start();
+    return () => loop.stop();
+  }, [opacity]);
+  return (
+    <Animated.View
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={[{ height, width, borderRadius: radius, backgroundColor: C.surfaceRaised, opacity }, style]}
+    />
   );
 }
 

@@ -1,0 +1,51 @@
+/* Professional polish layer — additive only; does not override base design tokens. */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+::selection{background:#40c5d8;color:#071a33}
+h1,h2,h3{text-wrap:balance}
+p{text-wrap:pretty}
+
+/* Back-to-top button */
+.back-to-top{position:fixed;z-index:20;bottom:22px;right:22px;width:46px;height:46px;border:1px solid rgba(255,255,255,.7);border-radius:50%;background:#071a33;color:#fff;font-family:inherit;font-size:18px;font-weight:700;line-height:1;cursor:pointer;display:grid;place-items:center;box-shadow:0 9px 28px rgba(4,26,51,.28);opacity:0;visibility:hidden;transform:translateY(10px);transition:opacity .25s,transform .25s,visibility .25s,background .2s}
+.back-to-top.visible{opacity:1;visibility:visible;transform:none}
+.back-to-top:hover{background:#0d2a4b}
+
+/* Header gains depth once the page is scrolled */
+.site-header.is-scrolled{box-shadow:0 8px 30px rgba(4,26,51,.08)}
+
+/* Slim legal strip rendered under every page */
+.site-legal-bar{background:#050f1f;color:#8fa3b8;font-size:11px;text-align:center;padding:10px 16px}
+.site-legal-bar a{color:#b2c2d0;margin:0 10px}
+.site-legal-bar a:hover{color:#6bd8df}
+
+/* Legal / content pages */
+.legal-page{min-height:100vh;background:var(--paper);padding:48px 0 70px}
+.legal-card{width:min(820px,calc(100% - 32px));margin:0 auto;background:#fff;border:1px solid var(--line);border-radius:18px;padding:40px 36px;box-shadow:var(--shadow)}
+.legal-back{display:inline-flex;align-items:center;gap:6px;margin-bottom:22px;font-size:13px;font-weight:600;color:#126f88}
+.legal-back:hover{text-decoration:underline}
+.legal-card h1{margin:0 0 6px;color:var(--navy);font-size:30px;line-height:1.4}
+.legal-meta{margin:0 0 26px;color:var(--muted);font-size:12px}
+.legal-card h2{margin:30px 0 8px;color:var(--navy2);font-size:19px}
+.legal-card p,.legal-card li{color:#42566b;font-size:14px;line-height:2}
+.legal-card ul{padding-inline-start:22px;margin:6px 0}
+.legal-card a{color:#126f88;text-decoration:underline}
+.legal-note{margin-top:28px;padding:14px 16px;border-radius:10px;background:#edf7f8;color:#28566d;font-size:12px;line-height:1.9}
+@media(max-width:700px){.legal-page{padding:24px 0 48px}.legal-card{padding:26px 20px}.legal-card h1{font-size:25px}.back-to-top{bottom:84px;right:16px}}
+
+/* Gentle scroll reveal where the browser supports scroll-driven animations */
+@keyframes holool-reveal{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:no-preference){
+  @supports (animation-timeline:view()){
+    .service-card,.portfolio-card,.insight-card,.faq-item,.about-points>div{animation:holool-reveal linear backwards;animation-timeline:view();animation-range:entry 0% entry 40%}
+  }
+}
+
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+}
+
+@media print{
+  .site-header,.site-legal-bar,.whatsapp-fab,.back-to-top,.skip-link,.hero-visual,.request-form,.contact-form{display:none!important}
+  body{background:#fff}
+  a[href^="http"]::after{content:" (" attr(href) ")";font-size:.8em;color:#555}
+}

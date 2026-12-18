@@ -1,11 +1,12 @@
 import React, { useState } from "react";
 import { router } from "expo-router";
-import { Text, View } from "react-native";
+import { Linking, Pressable, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { C } from "../constants/theme";
 import { BrandMark, Button, Card, Field, Screen, TopBar } from "../components/ui";
 import { useAuth } from "../providers/auth-provider";
 import { readableError } from "../lib/api";
+import { PRIVACY_URL } from "../lib/legal";
 
 export default function LoginScreen() {
   const { signIn, signUp } = useAuth();
@@ -68,6 +69,9 @@ export default function LoginScreen() {
         <Ionicons name="shield-checkmark-outline" color={C.success} size={15} />
         <Text style={{ color: C.muted, fontSize: 10 }}>بياناتك محمية بسياسات الوصول في حسابك.</Text>
       </View>
+      <Pressable accessibilityRole="link" onPress={() => Linking.openURL(PRIVACY_URL).catch(() => setError("تعذر فتح سياسة الخصوصية."))}>
+        <Text style={{ color: C.primary, fontSize: 10, textAlign: "center", textDecorationLine: "underline" }}>بالمتابعة فأنت توافق على سياسة الخصوصية</Text>
+      </Pressable>
     </Screen>
   );
 }

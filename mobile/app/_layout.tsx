@@ -7,6 +7,9 @@ import { CartProvider } from "../providers/cart-provider";
 import { C } from "../constants/theme";
 import * as Notifications from "expo-notifications";
 
+// Route-level error screen (expo-router picks this export up automatically).
+export { AppErrorBoundary as ErrorBoundary } from "../components/AppError";
+
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
     shouldShowBanner: true,
