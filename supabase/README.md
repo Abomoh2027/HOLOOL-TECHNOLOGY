@@ -19,6 +19,7 @@ The `functions/` directory contains the currently deployed entrypoint source for
 | `holool-whatsapp-status` | 2 | Disabled; handler must validate |
 | `check-push-notification-receipts` | 2 | Required |
 | `ai-assistant-chat` | 4 | Required |
+| `process-account-deletion` | new | Required (staff with `users.manage`) |
 
 For functions with `verify_jwt = false`, the gateway does not validate user JWTs. Their handlers must validate the applicable webhook signature, worker secret, or public-form controls themselves. Review those protections before changing deployment settings.
 
@@ -40,3 +41,20 @@ These files represent the migration chain reported by the live project as applie
 - Supabase project ref: `uuazlovjwocemtbdmfzb`
 - PostgreSQL major version: 17
 - Edge Function source snapshot only; deployed secrets and database data are not included.
+
+## Customer account deletion (anonymization)
+
+Customers request deletion from the mobile app (it sends a contact message titled «طلب حذف الحساب» with the account id). Staff then run, after verifying identity:
+
+```bash
+curl -X POST "$SUPABASE_URL/functions/v1/process-account-deletion" \
+  -H "Authorization: Bearer $STAFF_ACCESS_TOKEN" -H "apikey: $PUBLISHABLE_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"user_id":"<customer uuid>","confirm":true}'
+```
+
+- Requires the `users.manage` permission; refuses staff accounts and the caller's own account.
+- Erases profile data, device tokens, notifications, contact details and quote-request identity, resets notification preferences, then disables the login (random password, permanent ban, placeholder email).
+- Orders, invoices, quotes and tickets are kept without identity for accounting. The `auth.users` row is intentionally kept because `orders` and `support_tickets` reference it with `ON DELETE RESTRICT`.
+- Not covered automatically: free text a customer typed into descriptions or messages, and `contact_messages` (no user link). Review those manually if the customer asks.
+- Irreversible. Run it first on a Supabase branch/test project.
