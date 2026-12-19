@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { Pressable, Switch, Text, View } from "react-native";
+import { Alert, Linking, Pressable, Switch, Text, View } from "react-native";
 import { router, useFocusEffect } from "expo-router";
 import Constants from "expo-constants";
 import * as Device from "expo-device";
@@ -7,7 +7,8 @@ import * as Notifications from "expo-notifications";
 import { Ionicons } from "@expo/vector-icons";
 import { C } from "../../constants/theme";
 import { Button, Card, EmptyState, ErrorBox, Field, LoadingState, Screen, SectionTitle, TopBar } from "../../components/ui";
-import { fetchNotificationPreferences, readableError, registerPushDevice, saveNotificationPreferences } from "../../lib/api";
+import { fetchNotificationPreferences, readableError, registerPushDevice, saveNotificationPreferences, submitContactMessage } from "../../lib/api";
+import { PRIVACY_URL } from "../../lib/legal";
 import { useAuth } from "../../providers/auth-provider";
 
 export default function AccountScreen() {
@@ -95,6 +96,40 @@ export default function AccountScreen() {
     } finally { setBusy(false); }
   }
 
+  function requestAccountDeletion() {
+    if (!user) return;
+    Alert.alert(
+      "طلب حذف الحساب",
+      "سيصل فريق حُلول طلبك لحذف حسابك وبياناتك الشخصية، وسنؤكد معك التنفيذ. هل تريد المتابعة؟",
+      [
+        { text: "إلغاء", style: "cancel" },
+        {
+          text: "إرسال الطلب",
+          style: "destructive",
+          onPress: async () => {
+            setBusy(true); setError(""); setNotice("");
+            try {
+              await submitContactMessage({
+                sender_name: name || profile?.display_name || user.email || "عميل حُلول",
+                email: user.email || undefined,
+                phone: phone || undefined,
+                subject: "طلب حذف الحساب",
+                message: "طلب حذف الحساب والبيانات المرتبطة به. معرّف الحساب: " + user.id,
+                preferred_contact_method: "email"
+              });
+              setNotice("وصلنا طلب حذف حسابك. سنتواصل معك لتأكيد التنفيذ.");
+            } catch (e) { setError(readableError(e)); }
+            finally { setBusy(false); }
+          }
+        }
+      ]
+    );
+  }
+
+  function openPrivacy() {
+    Linking.openURL(PRIVACY_URL).catch(() => setError("تعذر فتح سياسة الخصوصية. حاول لاحقاً."));
+  }
+
   async function exit() {
     try {
       await signOut();
@@ -118,6 +153,7 @@ export default function AccountScreen() {
         </Card>
         <SectionTitle title="مساعدة سريعة" />
         <Button title="تواصل مع حُلول" variant="secondary" icon="chatbubble-ellipses-outline" onPress={() => router.push("/contact")} />
+        <Button title="سياسة الخصوصية" variant="ghost" icon="shield-checkmark-outline" onPress={openPrivacy} />
       </Screen>
     );
   }
@@ -177,6 +213,21 @@ export default function AccountScreen() {
             <Ionicons name="chevron-back" size={16} color={C.muted} />
           </Pressable>
         ))}
+      </Card>
+
+      <SectionTitle title="الخصوصية والتطبيق" />
+      <Card style={{ gap: 5 }}>
+        {[
+          { icon: "shield-checkmark-outline" as const, label: "سياسة الخصوصية", onPress: openPrivacy },
+          { icon: "trash-outline" as const, label: "طلب حذف الحساب والبيانات", onPress: requestAccountDeletion }
+        ].map((item) => (
+          <Pressable key={item.label} accessibilityRole="button" onPress={item.onPress} style={{ flexDirection: "row-reverse", alignItems: "center", gap: 10, paddingVertical: 12 }}>
+            <Ionicons name={item.icon} size={19} color={C.primary} />
+            <Text style={{ color: C.text, fontSize: 12, flex: 1, textAlign: "right" }}>{item.label}</Text>
+            <Ionicons name="chevron-back" size={16} color={C.muted} />
+          </Pressable>
+        ))}
+        <Text style={{ color: C.muted, fontSize: 10, textAlign: "center", paddingTop: 6 }}>حُلول للتقنية · الإصدار {Constants.expoConfig?.version || "1.0.0"}</Text>
       </Card>
 
       {error ? <ErrorBox message={error} /> : null}
