@@ -32,3 +32,6 @@ verify_jwt = true
 
 [functions.ai-assistant-chat]
 verify_jwt = true
+
+[functions.noc-monitor]
+verify_jwt = true
