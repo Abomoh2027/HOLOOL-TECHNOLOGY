@@ -112,6 +112,13 @@ Deno.serve(async (req: Request)=>{
 
   const source=body.source ?? "website";
   if(!["website","android"].includes(String(source))) return json({error:"Invalid source"},400);
+  const rawSubmissionId = body.client_submission_id;
+  const clientSubmissionId = rawSubmissionId === undefined || rawSubmissionId === null || rawSubmissionId === ""
+    ? null : cleanString(rawSubmissionId, 36);
+  if (rawSubmissionId !== undefined && rawSubmissionId !== null && rawSubmissionId !== "" &&
+      (!clientSubmissionId || !uuidPattern.test(clientSubmissionId))) {
+    return json({error:"Invalid client_submission_id"},400);
+  }
 
   const {data:ctx,error:contextError}=await createSupabaseContext(req,{auth:["user","publishable"]});
   if(contextError || !ctx) return json({error:"A valid Supabase publishable key or user session is required"},401);
@@ -140,10 +147,21 @@ Deno.serve(async (req: Request)=>{
   const rateSecret=secrets.default ?? Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if(!admin || !rateSecret) return json({error:"Quotation service is not configured"},500);
 
+  if (clientSubmissionId) {
+    const lookup = customerUserId
+      ? await admin.from("quote_requests").select("id,reference_code,status,created_at")
+          .eq("client_submission_id", clientSubmissionId).eq("customer_user_id", customerUserId).maybeSingle()
+      : await admin.from("quote_requests").select("id,reference_code,status,created_at")
+          .eq("client_submission_id", clientSubmissionId).is("customer_user_id", null).maybeSingle();
+    if (lookup.error) return json({error:"Could not verify the request submission"},500);
+    if (lookup.data) return json({ok:true,request:lookup.data,replayed:true},201);
+  }
+
   const permitted=await allowedRate(admin,req,rateSecret,"quote",5);
   if(!permitted) return json({error:"Too many quotation requests. Please try again later."},429);
 
   const insertRecord={
+    client_submission_id:clientSubmissionId,
     customer_user_id:customerUserId,
     organization_id:requestedOrganizationId,
     requester_name:requesterName,
@@ -165,6 +183,14 @@ Deno.serve(async (req: Request)=>{
     .single();
 
   if(error || !data){
+    if (error?.code === "23505" && clientSubmissionId) {
+      const duplicate = customerUserId
+        ? await admin.from("quote_requests").select("id,reference_code,status,created_at")
+            .eq("client_submission_id", clientSubmissionId).eq("customer_user_id", customerUserId).maybeSingle()
+        : await admin.from("quote_requests").select("id,reference_code,status,created_at")
+            .eq("client_submission_id", clientSubmissionId).is("customer_user_id", null).maybeSingle();
+      if (!duplicate.error && duplicate.data) return json({ok:true,request:duplicate.data,replayed:true},201);
+    }
     console.error("submit-quote-request failed",error?.code ?? "unknown");
     return json({error:"The request could not be submitted. Please review the details and try again."},400);
   }
