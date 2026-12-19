@@ -88,6 +88,13 @@ Deno.serve(async (req: Request) => {
   if ((preferred === "phone" || preferred === "whatsapp") && !phone) return json({ error: "A phone number is required for the selected contact method" }, 400);
   const source = body.source ?? "website";
   if (!["website", "android"].includes(String(source))) return json({ error: "Invalid source" }, 400);
+  const rawSubmissionId = body.client_submission_id;
+  const clientSubmissionId = rawSubmissionId === undefined || rawSubmissionId === null || rawSubmissionId === ""
+    ? null : text(rawSubmissionId, 36, 36);
+  if (rawSubmissionId !== undefined && rawSubmissionId !== null && rawSubmissionId !== "" &&
+      (!clientSubmissionId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(clientSubmissionId))) {
+    return json({ error: "Invalid client_submission_id" }, 400);
+  }
 
   const {data:ctx,error:authError}=await createSupabaseContext(req,{auth:["user","publishable"]});
   if(authError || !ctx) return json({error:"A valid Supabase publishable key or user session is required"},401);
@@ -97,15 +104,32 @@ Deno.serve(async (req: Request) => {
   const rateSecret=secrets.default ?? Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if(!admin || !rateSecret) return json({error:"Contact service is not configured"},500);
 
+  if (clientSubmissionId) {
+    const existing = await admin.from("contact_messages")
+      .select("id,reference_code,status,created_at")
+      .eq("client_submission_id", clientSubmissionId)
+      .maybeSingle();
+    if (existing.error) return json({error:"Could not verify the message submission"},500);
+    if (existing.data) return json({ok:true,message:existing.data,replayed:true},201);
+  }
+
   const permitted=await allowedRate(admin,req,rateSecret,"contact",10);
   if(!permitted) return json({error:"Too many contact requests. Please try again later."},429);
 
   const {data,error}=await admin.from("contact_messages").insert({
+    client_submission_id:clientSubmissionId,
     sender_name:senderName,email,phone,subject,message,
     preferred_contact_method:preferred,source,
   }).select("id,reference_code,status,created_at").single();
 
   if(error || !data){
+    if (error?.code === "23505" && clientSubmissionId) {
+      const duplicate = await admin.from("contact_messages")
+        .select("id,reference_code,status,created_at")
+        .eq("client_submission_id", clientSubmissionId)
+        .maybeSingle();
+      if (!duplicate.error && duplicate.data) return json({ok:true,message:duplicate.data,replayed:true},201);
+    }
     console.error("submit-contact-message failed",error?.code ?? "unknown");
     return json({error:"The message could not be submitted. Please review the details and try again."},400);
   }
